@@ -5,7 +5,7 @@
   const STORE = 'ra-playground-v1';
   const SHOW = 250;
   // Address of the feedback form. While it is empty the page shows no feedback link.
-  const FEEDBACK_URL = '';
+  const FEEDBACK_URL = 'https://survey.ucalgary.ca/jfe/form/SV_3OCjyg8dEa6Q1jo';
 
   const state = {
     dbKey: 'company',
