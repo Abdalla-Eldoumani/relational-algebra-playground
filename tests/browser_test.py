@@ -213,7 +213,7 @@ with sync_playwright() as p:
     print('  garbage.json ->', pg.locator('#toast').inner_text()[:60], '| steps', count('.step'), '| page still works:', count('.step.sel .editor'))
     for i in range(count('.step')): pg.click('.step:nth-child(%d) .step-head' % (i + 1))
     pg.reload(); pg.wait_for_selector('#relations button'); print('  after reload: steps', count('.step'))
-    print('feedback link hidden while no address is set:', pg.locator('#lnk-feedback').is_hidden())
+    print('feedback link:', pg.locator('#lnk-feedback').is_visible(), pg.locator('#lnk-feedback').get_attribute('href'))
     c.close()
     # narrow screens with the new controls
     for name, kw in [('24-phone-editor', dict(viewport={'width': 390, 'height': 844})), ('25-tablet-editor', dict(viewport={'width': 820, 'height': 1100})), ('26-dark-editor', dict(viewport={'width': 1440, 'height': 900}, color_scheme='dark'))]:
