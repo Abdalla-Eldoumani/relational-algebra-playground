@@ -1,0 +1,12 @@
+{
+  "name": "relational-algebra-playground",
+  "private": true,
+  "description": "Build relational algebra queries one step at a time and see what each step does to the data.",
+  "scripts": {
+    "test": "node tests/engine_test.js"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "0.9.12",
+    "sql.js": "1.15.2"
+  }
+}
