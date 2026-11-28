@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relational Algebra Playground</title>
+<!--
+  Relational Algebra Playground, a prototype for CPSC 471.
+
+  Everything is in this one file and nothing is fetched from the network.
+  In order: the styles, the embedded fonts, the page, the engine (type
+  checker, evaluator and SQL generator), the sample databases, the examples
+  and exercises, and the script that draws the page. SQLite is the last
+  block. It runs the generated SQL so the result can be compared with the
+  engine's.
+-->
+<style>
+/*CSS*/
+</style>
+<!--FONTNOTE-->
+<style>
+/*FONTS*/
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Relational Algebra Playground</h1>
+    <span class="tag">CPSC 471 prototype</span>
+  </div>
+  <div class="tools">
+    <label for="db-select">Database <select id="db-select"></select></label>
+    <button class="btn" id="btn-load" title="Open a schema file and a data file from your computer">Load a database</button>
+    <input type="file" id="file-db" accept=".xml,text/xml" multiple hidden>
+    <input type="file" id="file-query" accept=".json,application/json" hidden>
+    <select id="ex-select" aria-label="Open a worked example"></select>
+    <button class="btn" id="btn-exercises">Exercises <span id="ex-count"></span></button>
+    <button class="btn" id="btn-data">Schema and data</button>
+    <button class="btn" id="btn-tour">Walkthrough</button>
+    <a class="btn" id="lnk-feedback" target="_blank" rel="noopener" hidden>Feedback</a>
+    <button class="btn quiet" id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button class="btn quiet" id="btn-redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="side" aria-label="Database and query">
+    <section id="relations"></section>
+    <section id="query"></section>
+  </aside>
+  <div class="vsplit" id="vsplit" role="separator" aria-orientation="vertical" tabindex="0"
+       aria-label="Resize the left panel" title="Drag to resize. Double-click to reset."></div>
+  <main class="main" id="main">
+    <div id="exercise-bar"></div>
+    <section class="stage" id="stage" aria-label="Input and result of the selected step"></section>
+    <div class="hsplit" id="hsplit" role="separator" aria-orientation="horizontal" tabindex="0"
+         aria-label="Resize the lower panel" title="Drag to resize. Double-click to reset."><span class="grip"></span></div>
+    <section class="lower" id="lower" aria-label="Query tree, expression and SQL"></section>
+  </main>
+</div>
+
+<dialog id="dlg-ex" aria-labelledby="dlg-ex-h">
+  <div class="dlg">
+    <div class="dlg-h">
+      <h2 id="dlg-ex-h">Exercises on the COMPANY database</h2>
+      <button class="btn quiet" data-close>Close</button>
+    </div>
+    <div class="dlg-b">
+      <p>Each exercise starts with an empty query. Build your answer, select the step that holds it, and check it. Your result is compared with the expected tuples, so any correct query is accepted whichever operations you used.</p>
+      <ol class="exlist" id="ex-list"></ol>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlg-data" class="wide" aria-labelledby="dlg-data-h">
+  <div class="dlg">
+    <div class="dlg-h">
+      <h2 id="dlg-data-h">Schema and data</h2>
+      <button class="btn quiet" data-close>Close</button>
+    </div>
+    <div class="tabs dtabs" role="tablist">
+      <button class="tab on" role="tab" data-dtab="view">Tables</button>
+      <button class="tab" role="tab" data-dtab="schema">Schema file</button>
+      <button class="tab" role="tab" data-dtab="data">Data file</button>
+    </div>
+    <div class="dlg-b">
+      <div id="dpane-view"></div>
+      <div id="dpane-schema" hidden>
+        <p>The schema lists each relation and its attributes. <code>type</code> is String, Number or Date. <code>pk</code> marks the primary key. <code>fk</code> names the attribute it refers to, written Relation.attribute. This is the format BRACE reads, so a BRACE schema file loads as it is.</p>
+        <label class="pick">Load a schema file from your computer <input type="file" id="file-schema" accept=".xml,text/xml"></label>
+        <textarea id="xml-schema" spellcheck="false" wrap="off" aria-label="Schema XML"></textarea>
+      </div>
+      <div id="dpane-data" hidden>
+        <p>The data lists the tuples of each relation. Each <code>&lt;tuple&gt;</code> has one <code>&lt;value&gt;</code> per attribute. For NULL, write <code>null="true"</code> or leave the value out. Dates are written year-month-day. Change a value here and press Apply changes to see every result update.</p>
+        <label class="pick">Load a data file from your computer <input type="file" id="file-data" accept=".xml,text/xml"></label>
+        <textarea id="xml-data" spellcheck="false" wrap="off" aria-label="Data XML"></textarea>
+      </div>
+    </div>
+    <div class="dlg-f">
+      <span class="grow" id="xml-msg" role="status"></span>
+      <button class="btn quiet" id="xml-reset" hidden>Go back to COMPANY</button>
+      <button class="btn" data-copy="ddl" title="For loading the same data into MySQL or another SQL system">Copy as CREATE TABLE and INSERT</button>
+      <button class="btn primary" id="xml-apply">Apply changes</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="tour" id="tour" hidden>
+  <div class="tour-hole" id="tour-hole"></div>
+  <div class="tour-card" id="tour-card" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-text">
+    <div class="n" id="tour-n"></div>
+    <h3 id="tour-title"></h3>
+    <p id="tour-text"></p>
+    <div class="row">
+      <button class="btn quiet" id="tour-skip">Skip</button>
+      <span class="sp"></span>
+      <button class="btn" id="tour-back">Back</button>
+      <button class="btn primary" id="tour-next">Next</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/*ENGINE*/
+</script>
+<script>
+/*DBS*/
+</script>
+<script>
+/*CONTENT*/
+</script>
+<script>
+/*UI*/
+</script>
+
+<!--SQLITENOTE-->
+<script>
+/*SQLITE*/
+</script>
+</body>
+</html>
