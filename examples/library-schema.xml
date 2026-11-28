@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A schema the page has never seen -->
+<database name="LIBRARY">
+  <relation name="BOOK">
+    <attribute name="Book_id" type="Number" pk="true"/>
+    <attribute name="Title" type="String"/>
+    <attribute name="Year" type="Number"/>
+  </relation>
+  <relation name="MEMBER">
+    <attribute name="Card_no" type="Number" pk="true"/>
+    <attribute name="Name" type="String"/>
+    <attribute name="Joined" type="Date"/>
+  </relation>
+  <relation name="LOAN">
+    <attribute name="Book_id" type="Number" pk="true" fk="BOOK.Book_id"/>
+    <attribute name="Card_no" type="Number" pk="true" fk="MEMBER.Card_no"/>
+    <attribute name="Due" type="Date"/>
+  </relation>
+</database>
