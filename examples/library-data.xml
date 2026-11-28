@@ -1,0 +1,16 @@
+<data>
+  <relation name="BOOK">
+    <tuple><value attribute="Book_id">1</value><value attribute="Title">Dune</value><value attribute="Year">1965</value></tuple>
+    <tuple><value attribute="Book_id">2</value><value attribute="Title">Emma</value><value attribute="Year">1815</value></tuple>
+    <tuple><value attribute="Book_id">3</value><value attribute="Title">Ulysses</value><value attribute="Year">1922</value></tuple>
+  </relation>
+  <relation name="MEMBER">
+    <tuple><value attribute="Card_no">10</value><value attribute="Name">Ada</value><value attribute="Joined">2024-09-01</value></tuple>
+    <tuple><value attribute="Card_no">11</value><value attribute="Name">Bo</value><value attribute="Joined">2025-01-15</value></tuple>
+  </relation>
+  <relation name="LOAN">
+    <tuple><value attribute="Book_id">1</value><value attribute="Card_no">10</value><value attribute="Due">2026-12-01</value></tuple>
+    <tuple><value attribute="Book_id">3</value><value attribute="Card_no">10</value><value attribute="Due">2026-12-08</value></tuple>
+    <tuple><value attribute="Book_id">2</value><value attribute="Card_no">11</value><value attribute="Due">2026-12-03</value></tuple>
+  </relation>
+</data>
