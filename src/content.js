@@ -121,6 +121,7 @@
     },
   ];
 
+  // ordered marks a question that asks for its attributes in a certain order
   const exercises = [
     {
       id: 'x1',
@@ -188,6 +189,7 @@
       id: 'x7',
       ops: 'ρ ⋈ π',
       title: 'Employee and supervisor',
+      ordered: true,
       prompt:
         'For each employee who has a supervisor, give the employee’s last name and then the supervisor’s last name, in that order.',
       steps: [
@@ -213,6 +215,7 @@
       id: 'x9',
       ops: 'ℱ',
       title: 'Per department',
+      ordered: true,
       prompt:
         'For each department number, give the number of employees and the highest salary, in that order.',
       steps: [
