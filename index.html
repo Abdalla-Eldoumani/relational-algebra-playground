@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relational Algebra Playground</title>
+<meta name="description" content="Build a relational algebra query step by step and see what each step does to the data. It runs in the browser and checks itself against SQLite.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Relational Algebra Playground">
+<meta property="og:description" content="Build a relational algebra query step by step and see what each step does to the data. It runs in the browser and checks itself against SQLite.">
+<meta property="og:url" content="https://abdalla-eldoumani.github.io/relational-algebra-playground/">
+<meta property="og:image" content="https://abdalla-eldoumani.github.io/relational-algebra-playground/docs/join.png">
+<meta property="og:image:alt" content="A join with one result tuple marked, and the two tuples it was made from marked in the inputs.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='white'/%3E%3Cpath d='M2 3v10L14 3v10z' fill='none' stroke='%231a1a1a' stroke-width='1.5'/%3E%3C/svg%3E">
 <!--
   Relational Algebra Playground, a prototype for CPSC 471.
 
@@ -22,7 +31,7 @@
   --fill: #f2f2f2;
   --ink: #1a1a1a;
   --muted: #5c5c5c;
-  --dim: #a0a0a0;
+  --dim: #6e6e6e;
   --rule: #d2d2d2;
   --faint: #e8e8e8;
   --edge: #8a8a8a;
@@ -43,7 +52,7 @@
     --fill: #242424;
     --ink: #ececec;
     --muted: #a6a6a6;
-    --dim: #6a6a6a;
+    --dim: #8b8b8b;
     --rule: #3c3c3c;
     --faint: #2c2c2c;
     --edge: #777777;
@@ -182,6 +191,10 @@ select:hover {
 .sec-h .links {
   display: flex;
   gap: 12px;
+}
+.fold {
+  display: none;
+  margin-left: 12px;
 }
 a.btn {
   display: inline-flex;
@@ -373,6 +386,7 @@ body.dragging {
   border: 1px solid transparent;
   border-bottom-color: var(--faint);
   border-radius: 3px;
+  scroll-margin-top: 62px; /* leaves the step before it in sight */
 }
 .step.sel {
   border-color: var(--ink);
@@ -743,6 +757,9 @@ table.data th.colon {
 table.data tbody tr:hover td {
   background: var(--fill);
 }
+table.data tbody tr:focus-visible {
+  outline-offset: -2px;
+}
 table.data tr.hl td,
 table.data tr.hl:hover td,
 table.data tr.pin td {
@@ -795,6 +812,9 @@ table.data tr.pin td {
   gap: 2px;
   padding: 0 10px;
   border-bottom: 1px solid var(--rule);
+}
+.tabs [role='tablist'] {
+  display: contents;
 }
 .tab {
   padding: 8px 10px 6px;
@@ -945,6 +965,12 @@ svg.tree .cnt,
 svg.tree .snm {
   fill: var(--muted);
   font-size: 11.5px;
+}
+/* The line from the parent ends under the name, so the name is drawn on a patch of background. */
+svg.tree .snm {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 6px;
 }
 
 /* Dialogs */
@@ -1138,6 +1164,16 @@ table.attrs td.d {
   color: var(--muted);
 }
 
+.foot {
+  padding: 3px 14px 4px;
+  border-top: 1px solid var(--ink);
+  font-size: 13px;
+}
+.foot a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
 .toast {
   position: fixed;
   left: 50%;
@@ -1210,6 +1246,7 @@ table.attrs td.d {
   }
   body,
   .app,
+  .side,
   .main,
   .stage,
   .col,
@@ -1218,7 +1255,8 @@ table.attrs td.d {
     display: block;
   }
   .vsplit,
-  .hsplit {
+  .hsplit,
+  .tabs [data-grow] {
     display: none;
   }
   .addbar {
@@ -1227,6 +1265,25 @@ table.attrs td.d {
   .side {
     overflow: visible;
     border-bottom: 1px solid var(--ink);
+  }
+  /* The question stays in sight while the answer is built under it. */
+  #exercise-bar.asks {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .exbar {
+    gap: 8px;
+    padding: 9px 14px;
+  }
+  .exbar .btn {
+    padding: 4px 7px;
+  }
+  .fold {
+    display: inline;
+  }
+  .folded .rels {
+    display: none;
   }
   .stage {
     min-height: 0;
@@ -1242,6 +1299,9 @@ table.attrs td.d {
   }
   .tbl .scroll {
     max-height: 320px;
+  }
+  .solo .scroll {
+    max-height: 200px;
   }
   .lower {
     border-top: 1px solid var(--ink);
@@ -1340,6 +1400,11 @@ table.attrs td.d {
   </main>
 </div>
 
+<footer class="foot">
+  <a href="https://abdallaeldoumani.com" target="_blank" rel="noopener">Made by Abdalla Eldoumani</a>.
+  <a href="https://github.com/Abdalla-Eldoumani/relational-algebra-playground" target="_blank" rel="noopener">Source</a>.
+</footer>
+
 <dialog id="dlg-ex" aria-labelledby="dlg-ex-h">
   <div class="dlg">
     <div class="dlg-h">
@@ -1347,7 +1412,7 @@ table.attrs td.d {
       <button class="btn quiet" data-close>Close</button>
     </div>
     <div class="dlg-b">
-      <p>Each exercise starts with an empty query. Build your answer, select the step that holds it, and check it. Your result is compared with the expected tuples, so any correct query is accepted whichever operations you used.</p>
+      <p>Each exercise starts with an empty query. Build your answer, select the step that holds it, and check it. Your query is run on this data and on a second set of company data, and it has to return the right tuples on both. Any correct query is accepted, whichever operations you used.</p>
       <ol class="exlist" id="ex-list"></ol>
     </div>
   </div>
@@ -1430,7 +1495,8 @@ table.attrs td.d {
   };
   const FNS = { COUNT: 'COUNT', SUM: 'SUM', AVG: 'AVERAGE', MIN: 'MIN', MAX: 'MAX' };
   const MAX_ROWS = 200000;
-  const ID_RE = /^[A-Za-z_][A-Za-z0-9_#$]*$/;
+  const ID_RE = /^[\p{L}_][\p{L}\p{M}\p{N}_#$]*$/u;
+  const ID_RULE = 'Use letters, digits and underscores, starting with a letter.';
 
   const lc = (s) => String(s).toLowerCase();
   const same = (a, b) => lc(a) === lc(b);
@@ -1518,7 +1584,7 @@ table.attrs td.d {
         i++;
         continue;
       }
-      const w = /^[A-Za-z_][A-Za-z0-9_#$]*(\.[A-Za-z_][A-Za-z0-9_#$]*)?/.exec(s.slice(i));
+      const w = /^[\p{L}_][\p{L}\p{M}\p{N}_#$]*(\.[\p{L}_][\p{L}\p{M}\p{N}_#$]*)?/u.exec(s.slice(i));
       if (w) {
         const up = w[0].toUpperCase();
         if (['AND', 'OR', 'NOT', 'IS', 'NULL'].includes(up)) out.push({ k: up, pos: i });
@@ -1786,9 +1852,11 @@ table.attrs td.d {
 
   const RESERVED = new Set(
     (
-      'add all alter and as asc between by case check column constraint create cross default delete desc distinct drop else end except exists ' +
-      'from full group having in index inner insert intersect into is join key left like limit natural not null on or order outer primary references right select set ' +
-      'table then to union unique update using values when where with'
+      'add all alter and as asc autoincrement between by case cast check collate column commit constraint create cross current_date ' +
+      'current_time current_timestamp default deferrable delete desc distinct drop else end escape except exists foreign from full ' +
+      'group having if in index inner insert intersect into is isnull join key left like limit natural not nothing notnull null on or ' +
+      'order outer primary raise recursive references returning right select set table then to transaction union unique update using ' +
+      'values when where with'
     ).split(' '),
   );
   function qid(n) {
@@ -1843,21 +1911,13 @@ table.attrs td.d {
       }
       case 'rename': {
         const rel = (a.rel || '').trim();
-        if (rel && !ID_RE.test(rel))
-          throw fail(
-            '"' + rel + '" cannot be used as a relation name.',
-            'Use letters, digits and underscores, starting with a letter.',
-          );
+        if (rel && !ID_RE.test(rel)) throw fail('"' + rel + '" cannot be used as a relation name.', ID_RULE);
         const cols = L.cols.map((c) => ({ name: c.name, q: rel || c.q, type: c.type }));
         const changed = [];
         for (const m of a.attrs || []) {
           const to = (m.to || '').trim();
           if (!m.from || !to) continue;
-          if (!ID_RE.test(to))
-            throw fail(
-              '"' + to + '" cannot be used as an attribute name.',
-              'Use letters, digits and underscores, starting with a letter.',
-            );
+          if (!ID_RE.test(to)) throw fail('"' + to + '" cannot be used as an attribute name.', ID_RULE);
           const i = resolve(L.cols, m.from, sides1);
           cols[i].name = to;
           changed.push(i);
@@ -2609,7 +2669,9 @@ table.attrs td.d {
     if (step.op === 'join') {
       const x = mk('product', [A, B]);
       add = [x];
-      last = { op: 'select', in: ['step:' + x.id], args: { cond: step.args.cond } };
+      // a condition can name the two operands, which the product no longer has
+      const cond = condSql(r.plan.cond, (i) => shortLabel(r.cols, i), true);
+      last = { op: 'select', in: ['step:' + x.id], args: { cond } };
     } else if (step.op === 'intersect') {
       const x = mk('diff', [A, B]);
       add = [x];
@@ -2637,13 +2699,21 @@ table.attrs td.d {
     return typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
   }
   function rowKeys(rows, order) {
-    return rows.map((r) => key((order || r.map((_, i) => i)).map((i) => norm(r[i]))));
+    return new Set(rows.map((r) => key(order.map((i) => norm(r[i])))));
+  }
+  // every order that n columns can come in
+  function orders(n) {
+    if (n === 0) return [[]];
+    return orders(n - 1).flatMap((o) =>
+      Array.from({ length: n }, (_, i) => [...o.slice(0, i), n - 1, ...o.slice(i)]),
+    );
   }
 
-  // got and want are {cols: [{name}], rows}. Columns are matched by name when both sides use the
-  // same names, and by position otherwise.
-  function compare(got, want) {
-    if (got.cols.length !== want.cols.length)
+  // got and want are {cols: [{name}], rows}. The attributes can come in any order, and where both
+  // sides use the same names those say which is which. With ordered they have to come in want's order.
+  function compare(got, want, ordered) {
+    const n = want.cols.length;
+    if (got.cols.length !== n)
       return {
         same: false,
         why: 'degree',
@@ -2653,27 +2723,38 @@ table.attrs td.d {
           ' attribute' +
           (got.cols.length === 1 ? '' : 's') +
           ' and the expected result has ' +
-          want.cols.length +
+          n +
           ' (' +
           want.cols.map((c) => c.name).join(', ') +
           ').',
       };
-    let order = null;
-    const gn = got.cols.map((c) => lc(c.name)),
-      wn = want.cols.map((c) => lc(c.name));
-    if (new Set(gn).size === gn.length && wn.every((n) => gn.includes(n)))
-      order = wn.map((n) => gn.indexOf(n));
-    const g = new Set(rowKeys(got.rows, order)),
-      w = new Set(rowKeys(want.rows));
-    let extra = 0,
-      missing = 0;
-    g.forEach((k) => {
-      if (!w.has(k)) extra++;
-    });
-    w.forEach((k) => {
-      if (!g.has(k)) missing++;
-    });
-    if (!extra && !missing && g.size === got.rows.length) return { same: true };
+    const position = want.cols.map((_, i) => i),
+      byName = want.cols.map((c) => got.cols.findIndex((d) => same(c.name, d.name)));
+    // two attributes with one name would both be found in the same column
+    const named = !byName.includes(-1) && new Set(byName).size === n;
+    const w = rowKeys(want.rows, position);
+    const gap = (order) => {
+      const g = rowKeys(got.rows, order);
+      return {
+        extra: [...g].filter((k) => !w.has(k)).length,
+        missing: [...w].filter((k) => !g.has(k)).length,
+      };
+    };
+    const { extra, missing } = gap(named && !ordered ? byName : position);
+    if (!extra && !missing) return { same: true };
+    const fits = (order) => {
+      const d = gap(order);
+      return !d.extra && !d.missing;
+    };
+    // shortcut: other orders are tried up to 4 attributes; match columns by value if a question has more
+    if (n <= 4 && got.rows.length === want.rows.length && orders(n).some(fits)) {
+      if (!ordered) return { same: true };
+      return {
+        same: false,
+        why: 'order',
+        msg: 'These are the right tuples, but the question asks for the attributes in another order.',
+      };
+    }
     const bits = [];
     if (missing) bits.push(missing + ' expected tuple' + (missing === 1 ? ' is' : 's are') + ' missing');
     if (extra) bits.push(extra + ' tuple' + (extra === 1 ? '' : 's') + ' should not be there');
@@ -2691,6 +2772,25 @@ table.attrs td.d {
         bits.join(' and ') +
         '.',
     };
+  }
+
+  // An answer has to return what the stored solution returns on every database in dbs. One is not
+  // enough: in COMPANY the managers and the supervisors are the same three people, so a query about
+  // the wrong ones still gives the right names.
+  function checkAnswer(dbs, steps, id, solution, ordered) {
+    const last = solution[solution.length - 1].id;
+    for (const db of dbs) {
+      const got = evaluate(db, steps).get(id);
+      const c = got.ok ? compare(got, evaluate(db, solution).get(last), ordered) : { same: false };
+      if (c.same) continue;
+      if (db === dbs[0]) return c;
+      return {
+        same: false,
+        why: 'lucky',
+        msg: 'You get the right tuples here, but the same query goes wrong on another set of company data. Check what each step really asks for.',
+      };
+    }
+    return { same: true };
   }
 
   // Database: BRACE schema XML plus a data file
@@ -2879,6 +2979,16 @@ table.attrs td.d {
     return db;
   }
 
+  // Refuses names that no condition could be written with.
+  function checkNames(db) {
+    for (const name of db.order) {
+      if (!ID_RE.test(name)) throw fail('The schema has a relation called "' + name + '".', ID_RULE);
+      for (const a of db.rel[lc(name)].attrs)
+        if (!ID_RE.test(a.name || ''))
+          throw fail(name + ' has an attribute called "' + a.name + '".', ID_RULE);
+    }
+  }
+
   function sqlLit(v) {
     return v === null
       ? 'NULL'
@@ -2953,7 +3063,9 @@ table.attrs td.d {
     treeOf,
     expand,
     compare,
+    checkAnswer,
     loadDatabase,
+    checkNames,
     ddl,
     dataXml,
     shortLabel,
@@ -3159,6 +3271,73 @@ table.attrs td.d {
     },
   };
 
+  // A second set of tuples for the COMPANY schema, only for checking exercises. The names and numbers
+  // are COMPANY's with the facts moved around, so a query that was right there by luck is wrong here.
+  // No manager supervises anyone, two employees differ only in their Ssn, department 4 has no location
+  // and controls three projects, and nobody works on ProductY.
+  const smith = (ssn) => ['John', 'B', 'Smith', ssn, '1965-01-09', 'Houston, TX', 'M', 28000, '666884444', 5];
+  const companyTwo = {
+    ...company,
+    rows: {
+      EMPLOYEE: [
+        ['Jennifer', 'S', 'Wallace', '987654321', '1961-06-20', 'Bellaire, TX', 'F', 48000, N, 1],
+        ['Franklin', 'T', 'Wong', '333445555', '1955-12-08', 'Houston, TX', 'M', 55000, '987654321', 4],
+        ['Joyce', 'A', 'English', '666884444', '1972-07-31', 'Houston, TX', 'F', 30001, '333445555', 5],
+        smith('123456789'),
+        smith('453453453'),
+        ['John', 'B', 'Smith', '888665555', '1937-11-10', 'Houston, TX', 'M', 52000, '123456789', 1],
+        ['Alicia', 'J', 'Zelaya', '999887777', '1968-01-19', 'Spring, TX', 'F', 30000, '888665555', 5],
+        ['Alicia', 'A', 'Jabbar', '987987987', '1969-03-29', 'Houston, TX', 'F', 18000, N, 6],
+      ],
+      DEPARTMENT: [
+        ['Administration', 5, '999887777', '1981-06-19'],
+        ['Headquarters', 4, '453453453', '1988-05-22'],
+        ['Research', 1, '987987987', '1995-01-01'],
+        ['Marketing', 6, '987987987', '1999-03-01'],
+      ],
+      DEPT_LOCATIONS: [
+        [1, 'Stafford'],
+        [5, 'Bellaire'],
+        [5, 'Houston'],
+        [6, 'Houston'],
+      ],
+      PROJECT: [
+        ['ProductX', 30, 'Houston', 4],
+        ['ProductY', 3, 'Houston', 5],
+        ['ProductZ', 2, 'Stafford', 4],
+        ['Computerization', 1, 'Houston', 1],
+        ['Reorganization', 10, 'Bellaire', 5],
+        ['Newbenefits', 20, 'Bellaire', 4],
+      ],
+      WORKS_ON: [
+        ['333445555', 30, 10],
+        ['333445555', 2, 10],
+        ['333445555', 20, 20],
+        ['666884444', 30, N],
+        ['666884444', 2, 7.5],
+        ['666884444', 20, 5],
+        ['666884444', 10, 20],
+        ['987654321', 30, 25],
+        ['987654321', 2, 10],
+        ['987654321', 1, 5],
+        ['123456789', 1, 40],
+        ['453453453', 10, 40],
+        ['999887777', 10, 30],
+        ['999887777', 1, 10],
+        ['987987987', 20, 35],
+        ['987987987', 10, 5],
+      ],
+      DEPENDENT: [
+        ['987654321', 'Abner', 'M', '1942-02-28', 'Spouse'],
+        ['333445555', 'Elizabeth', 'F', '1967-05-05', 'Spouse'],
+        ['666884444', 'Alice', 'F', '1996-04-05', 'Daughter'],
+        ['666884444', 'Theodore', 'M', '1993-10-25', 'Son'],
+        ['123456789', 'John', 'M', '1988-01-04', 'Son'],
+        ['888665555', 'Joy', 'F', '1965-05-03', 'Daughter'],
+      ],
+    },
+  };
+
   // Schema copied from BRACE's default file, unchanged. The tuples are sample data written for this prototype.
   const forestry = {
     label: 'Forestry',
@@ -3271,7 +3450,7 @@ table.attrs td.d {
     out.push('</data>');
     return out.join('\n');
   }
-  return { list: { company, forestry }, dataXml };
+  return { list: { company, forestry }, companyTwo, dataXml };
 });
 </script>
 <script>
@@ -3322,6 +3501,7 @@ table.attrs td.d {
       id: 'join',
       title: 'Join',
       about: 'Name and address of everyone who works for the Research department.',
+      tryThis: 'Open the first step, change Research to Administration and watch the tables change.',
       steps: [
         s('RESEARCH_DEPT', 'select', ['DEPARTMENT'], { cond: "Dname = 'Research'" }),
         s('RESEARCH_EMPS', 'join', ['RESEARCH_DEPT', 'EMPLOYEE'], { cond: 'Dnumber = Dno' }),
@@ -3398,6 +3578,7 @@ table.attrs td.d {
     },
   ];
 
+  // ordered marks a question that asks for its attributes in a certain order
   const exercises = [
     {
       id: 'x1',
@@ -3465,6 +3646,7 @@ table.attrs td.d {
       id: 'x7',
       ops: 'ρ ⋈ π',
       title: 'Employee and supervisor',
+      ordered: true,
       prompt:
         'For each employee who has a supervisor, give the employee’s last name and then the supervisor’s last name, in that order.',
       steps: [
@@ -3490,6 +3672,7 @@ table.attrs td.d {
       id: 'x9',
       ops: 'ℱ',
       title: 'Per department',
+      ordered: true,
       prompt:
         'For each department number, give the number of employees and the highest salary, in that order.',
       steps: [
@@ -3564,7 +3747,6 @@ table.attrs td.d {
   };
   let results = new Map();
   const cache = new Map();
-  let expected = {};
 
   // Saved in the browser so a reload brings the query back. The page works without it.
   function save() {
@@ -3653,6 +3835,8 @@ table.attrs td.d {
     save();
   }
   const stepOf = (id) => state.steps.find((s) => s.id === id);
+  // One column that scrolls as a whole. The stylesheet has the same number.
+  const narrow = window.matchMedia('(max-width: 900px)');
   const selStep = () =>
     state.sel && state.sel.startsWith('step:') ? stepOf(Number(state.sel.slice(5))) : null;
   function freshName() {
@@ -3698,8 +3882,7 @@ table.attrs td.d {
     state.verdict = null;
     recompute();
     render();
-    const li = document.querySelector('.step.sel');
-    if (li) li.scrollIntoView({ block: 'nearest' });
+    showSelected();
     const f = document.querySelector(
       '.step.sel .editor select[data-in="1"], .step.sel .editor input[data-arg]',
     );
@@ -3714,6 +3897,7 @@ table.attrs td.d {
     state.verdict = null;
     recompute();
     render();
+    if (!narrow.matches) showSelected();
   }
 
   // Renderers return HTML strings. Anything that came from the user or from a file goes through h().
@@ -3754,7 +3938,7 @@ table.attrs td.d {
       const cells = rows[i].map(
         (v, j) => `<td class="${typeof v === 'number' ? 'num ' : ''}${colClass(j)}">${fmt(v)}</td>`,
       );
-      body += `<tr data-i="${i}" class="${o.rowClass ? o.rowClass(i) : ''}">${cells.join('')}<td class="fill"></td></tr>`;
+      body += `<tr data-i="${i}" tabindex="${i ? -1 : 0}" class="${o.rowClass ? o.rowClass(i) : ''}">${cells.join('')}<td class="fill"></td></tr>`;
     }
     let more = '';
     if (!rows.length) more = '<div class="more">No tuples.</div>';
@@ -3777,8 +3961,12 @@ table.attrs td.d {
         </button>
       </li>`;
     });
+    // On a narrow screen the list folds away while a step is open, so the step and its tables come first.
+    const folded = !!selStep() && tourAt < 0;
+    $('relations').classList.toggle('folded', folded);
     $('relations').innerHTML = `
-      <h2 class="sec-h">${h(state.db.name)} <span class="n">${plural(state.db.order.length, 'relation')}</span></h2>
+      <h2 class="sec-h">${h(state.db.name)} <span class="n">${plural(state.db.order.length, 'relation')}
+        <button class="textbtn fold" data-fold aria-expanded="${!folded}">${folded ? 'Show' : 'Hide'}</button></span></h2>
       <ul class="rels">${items.join('')}</ul>`;
   }
 
@@ -3969,10 +4157,10 @@ table.attrs td.d {
   }
 
   const PALETTE = [
-    ['select', 'project', 'rename'],
-    ['union', 'intersect', 'diff', 'product'],
-    ['join', 'natjoin', 'division'],
-    ['ljoin', 'rjoin', 'fjoin', 'agg'],
+    ['select', 'project', 'rename', 'agg'],
+    ['union', 'intersect', 'diff'],
+    ['product', 'join', 'natjoin', 'division'],
+    ['ljoin', 'rjoin', 'fjoin'],
   ];
   const shortOpLabel = (o) =>
     o.label.replace('Cartesian product', 'Product').replace(' outer join', ' outer');
@@ -4012,6 +4200,38 @@ table.attrs td.d {
         <div class="palette">${palette.join('')}</div>
       </div>`;
     if (cur) $('msg-' + cur.id).innerHTML = msgHtml(cur);
+    arrange();
+  }
+  // On a narrow screen the question comes first, and the tables go into the open step or right under
+  // the relations. They are moved in the page itself, so the Tab key and a screen reader find them there too.
+  function arrange() {
+    const bar = $('exercise-bar'),
+      li = document.querySelector('.step.sel');
+    if (!narrow.matches) {
+      if (stageEl.parentNode !== mainEl) mainEl.prepend(bar, stageEl);
+      return;
+    }
+    if (bar.parentNode === mainEl) appEl.prepend(bar);
+    if (li) li.append(stageEl);
+    else $('relations').after(stageEl);
+  }
+  narrow.addEventListener('change', () => {
+    arrange();
+    renderLower();
+    if (tourAt >= 0) tourPlace();
+  });
+  // Scrolls to the open step, or to the relation that is picked when no step is open.
+  function showSelected() {
+    const li = document.querySelector('.step.sel, .rels .sel'),
+      bar = $('exercise-bar');
+    // The palette stays at the foot of the panel, and on a narrow screen the question stays at the
+    // top of the page. A step behind either of them would be out of sight.
+    document.querySelector('.side').style.scrollPaddingBottom =
+      document.querySelector('.addbar').offsetHeight + 'px';
+    document.documentElement.style.scrollPaddingTop =
+      getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight + 'px' : '';
+    // with its tables a step is taller than a narrow screen, so its top is what has to be in view
+    if (li) li.scrollIntoView({ block: narrow.matches && selStep() ? 'start' : 'nearest' });
   }
   // While the user types, only the parts that show results are redrawn, so the field keeps its focus.
   function refreshQuery() {
@@ -4120,7 +4340,7 @@ table.attrs td.d {
       el.innerHTML = `
         <div class="stage-h">
           <div class="expr"><span class="nm">${h(r.name)}</span></div>
-          <div class="say">A relation of the database. Underlined attributes form the primary key and dotted ones are foreign keys. Choose an operation on the left to apply to it.</div>
+          <div class="say">A relation of the database. Underlined attributes form the primary key and dotted ones are foreign keys. Choose an operation to apply to it.</div>
         </div>
         <div class="split solo"><div class="col">${tableHtml({ id: 'base', title: r.name, cols: r.cols, rows: r.rows, attrs: r.attrs })}</div></div>`;
       return;
@@ -4272,16 +4492,16 @@ table.attrs td.d {
       }
       const sub = n.sub.length > 30 ? n.sub.slice(0, 29) + '…' : n.sub;
       const flags = (n.id === curId ? ' cur' : '') + (n.ok ? '' : ' broken');
-      out.push(`<g class="node${flags}" data-pick="${n.id}" tabindex="0" role="button" aria-label="Show step ${h(n.name)}">
+      out.push(`<g class="node${flags}" data-pick="${n.id}" tabindex="0" role="button">
+        <text class="snm" x="${n.x}" y="${n.y - 21}" text-anchor="middle">${h(n.name)}</text>
         <rect class="box" x="${left}" y="${n.y - 16}" width="${n.w}" height="32" rx="2"/>
-        <text x="${left + 12}" y="${n.y + 6}"><tspan class="sym">${h(n.sym)}</tspan><tspan class="sub" dx="5" dy="2">${h(sub)}</tspan></text>
-        <text class="snm" x="${n.x}" y="${n.y - 21}" text-anchor="middle">${h(n.name)}</text>${count}
+        <text x="${left + 12}" y="${n.y + 6}"><tspan class="sym">${h(n.sym)}</tspan><tspan class="sub" dx="5" dy="2">${h(sub)}</tspan></text>${count}
       </g>`);
     })(root);
 
     const width = root.span + 40;
     const height = 56 + depth * ROW;
-    return `<svg class="tree" width="${width}" height="${height}" viewBox="-20 0 ${width} ${height}" role="img" aria-label="Query tree">${out.join('')}</svg>`;
+    return `<svg class="tree" width="${width}" height="${height}" viewBox="-20 0 ${width} ${height}" role="group" aria-label="Query tree">${out.join('')}</svg>`;
   }
 
   // SQLite is the last script in the page, so it may not have run yet the first time this is called.
@@ -4358,7 +4578,7 @@ table.attrs td.d {
       ? paneHtml(step, { natSym: state.natSym })
       : '<p>Add a step to see its query tree, its expression and the SQL that returns the same result.</p>';
     $('lower').innerHTML = `
-      <div class="tabs" role="tablist">${tabs.join('')}
+      <div class="tabs"><div role="tablist">${tabs.join('')}</div>
         <span class="right">
           <button class="btn quiet" data-grow title="Make this panel taller, or put it back">${tall() ? 'Smaller' : 'Taller'}</button>
           <label for="nat-sym">Natural join written as</label>
@@ -4416,6 +4636,7 @@ table.attrs td.d {
 
   // Resizable panels
   const mainEl = $('main'),
+    stageEl = $('stage'),
     appEl = document.querySelector('.app');
   function tall() {
     const hgt = $('lower').getBoundingClientRect().height,
@@ -4427,6 +4648,9 @@ table.attrs td.d {
     else appEl.style.removeProperty('--side-w');
     if (state.lowerH) mainEl.style.setProperty('--lower-h', state.lowerH + 'px');
     else mainEl.style.removeProperty('--lower-h');
+    const px = (el, side) => Math.round(el.getBoundingClientRect()[side]);
+    $('vsplit').setAttribute('aria-valuenow', px(document.querySelector('.side'), 'width'));
+    $('hsplit').setAttribute('aria-valuenow', px($('lower'), 'height'));
   }
   function setLower(px) {
     const m = mainEl.getBoundingClientRect().height;
@@ -4489,27 +4713,20 @@ table.attrs td.d {
     { ArrowRight: 24, ArrowLeft: -24 },
   );
 
-  // Exercises. The expected results are computed from the stored solutions when the page starts.
-  function computeExpected() {
-    expected = {};
-    const d = RA_DBS.list.company,
-      db = RA.loadDatabase(d.schema, RA_DBS.dataXml(d), DOMParser);
-    for (const ex of RA_CONTENT.exercises) {
-      let k = 0;
-      const st = RA_CONTENT.materialise(ex.steps, () => ++k),
-        res = RA.evaluate(db, st);
-      expected[ex.id] = res.get(st[st.length - 1].id);
-    }
-  }
+  // Exercises. An answer is checked on COMPANY and on a second set of company data.
+  const companies = [RA_DBS.list.company, RA_DBS.companyTwo].map((d) =>
+    RA.loadDatabase(d.schema, RA_DBS.dataXml(d), DOMParser),
+  );
   const exById = (id) => RA_CONTENT.exercises.find((e) => e.id === id);
   function renderExbar() {
     const el = $('exercise-bar');
     const ex = state.exercise && exById(state.exercise);
+    el.className = ex ? 'asks' : '';
     const eg = !ex && state.example && RA_CONTENT.examples.find((e) => e.id === state.example);
     $('ex-count').textContent = Object.keys(state.done).length + '/' + RA_CONTENT.exercises.length;
     if (eg) {
       el.innerHTML = `<div class="exbar">
-        <div class="q"><b>Example.</b> ${h(eg.about)} Select each step in turn to follow it.</div>
+        <div class="q"><b>Example.</b> ${h(eg.about)} ${h(eg.tryThis || 'Select each step in turn to follow it.')}</div>
         <button class="btn quiet" data-ex="close">Close</button>
       </div>`;
       return;
@@ -4545,7 +4762,9 @@ table.attrs td.d {
       state.verdict = { same: false, text: step.name + ' has an error, so there is nothing to check yet.' };
       return renderExbar();
     }
-    const c = RA.compare(r, expected[ex.id]);
+    let k = 0;
+    const solution = RA_CONTENT.materialise(ex.steps, () => ++k);
+    const c = RA.checkAnswer(companies, state.steps, step.id, solution, ex.ordered);
     if (c.same) {
       state.done[ex.id] = true;
       state.verdict = {
@@ -4584,6 +4803,7 @@ table.attrs td.d {
     state.sel = 'rel:' + state.db.order[0];
     recompute();
     render();
+    showSelected();
   }
 
   function renderTop() {
@@ -4643,7 +4863,7 @@ table.attrs td.d {
   // Events. One click handler reads the data- attribute of whatever was clicked.
   document.addEventListener('click', (e) => {
     const t = e.target.closest(
-      '[data-rel],[data-pick],[data-add],[data-ins],[data-proj],[data-group],[data-fnadd],[data-fndel],[data-del],[data-expand],[data-tab],[data-copy],[data-ex],[data-start],[data-close],[data-clear],[data-grow],[data-dtab],[data-openq],[data-saveq]',
+      '[data-rel],[data-pick],[data-add],[data-ins],[data-proj],[data-group],[data-fnadd],[data-fndel],[data-del],[data-expand],[data-tab],[data-copy],[data-ex],[data-start],[data-close],[data-clear],[data-grow],[data-dtab],[data-openq],[data-saveq],[data-fold]',
     );
     if (!t) return;
     const d = t.dataset,
@@ -4658,8 +4878,7 @@ table.attrs td.d {
       state.verdict = null;
       save();
       render();
-      const li = document.querySelector('.step.sel');
-      if (li) li.scrollIntoView({ block: 'nearest' });
+      showSelected();
     } else if (d.clear !== undefined) {
       remember();
       state.steps = [];
@@ -4668,12 +4887,17 @@ table.attrs td.d {
       state.sel = 'rel:' + state.db.order[0];
       recompute();
       render();
+      showSelected();
       toast('Query cleared. Undo brings it back.', 2600);
     } else if (d.grow !== undefined) {
       const m = mainEl.getBoundingClientRect().height;
       setLower(tall() ? null : m * 0.72);
       save();
       renderLower();
+    } else if (d.fold !== undefined) {
+      const folded = $('relations').classList.toggle('folded');
+      t.setAttribute('aria-expanded', !folded);
+      t.textContent = folded ? 'Show' : 'Hide';
     } else if (d.openq !== undefined) $('file-query').click();
     else if (d.saveq !== undefined) saveQuery();
     else if (d.dtab) showDtab(d.dtab);
@@ -4752,11 +4976,23 @@ table.attrs td.d {
         })(),
       );
       if (next) {
+        const before = results.get(step.id),
+          after = RA.evaluate(state.db, next).get(step.id);
+        if (!after.ok) {
+          const e = after.errors[0];
+          toast('Not rewritten. ' + e.msg + ' ' + e.hint, 7000);
+          return;
+        }
         remember();
         state.steps = next;
         recompute();
         render();
-        toast('The same result, written with basic operators.');
+        if (RA.compare(after, before, true).same) toast('The same result, written with basic operators.');
+        else
+          toast(
+            'Not the same result this time, because there is a NULL in the data. Division never matches a NULL, and difference treats two NULLs as equal.',
+            9000,
+          );
       }
     } else if (d.tab) {
       state.tab = d.tab;
@@ -4849,9 +5085,29 @@ table.attrs td.d {
     recompute();
     render();
   });
-  $('stage').addEventListener('mouseover', (e) => {
+  // Pointing at a tuple lights it up, and so does moving to it with the keyboard. Tab enters a table,
+  // the arrows move along its tuples and Enter keeps one lit.
+  for (const [type, on] of [
+    ['mouseover', true],
+    ['focusin', true],
+    ['mouseout', false],
+    ['focusout', false],
+  ])
+    $('stage').addEventListener(type, (e) => {
+      const tr = e.target.closest('tbody tr');
+      if (tr) paint(tr.closest('table').dataset.t, Number(tr.dataset.i), on);
+    });
+  $('stage').addEventListener('keydown', (e) => {
     const tr = e.target.closest('tbody tr');
-    if (tr) paint(tr.closest('table').dataset.t, Number(tr.dataset.i), true);
+    if (!tr) return;
+    const to = { ArrowDown: tr.nextElementSibling, ArrowUp: tr.previousElementSibling }[e.key];
+    if (to) {
+      tr.tabIndex = -1;
+      to.tabIndex = 0;
+      to.focus();
+    } else if (e.key === 'Enter' || e.key === ' ') tr.click();
+    else return;
+    e.preventDefault();
   });
   $('stage').addEventListener('click', (e) => {
     const tr = e.target.closest('tbody tr');
@@ -4862,10 +5118,6 @@ table.attrs td.d {
     if (pinned) paint(pinned.t, pinned.i, false, 'pin');
     pinned = same ? null : { t, i };
     if (pinned) paint(t, i, true, 'pin');
-  });
-  $('stage').addEventListener('mouseout', (e) => {
-    const tr = e.target.closest('tbody tr');
-    if (tr) paint(tr.closest('table').dataset.t, Number(tr.dataset.i), false);
   });
   $('lower').addEventListener('change', (e) => {
     if (e.target.id === 'nat-sym') {
@@ -4978,8 +5230,10 @@ table.attrs td.d {
       r.readAsText(f);
     });
   // Makes the given XML the current database. Throws what RA.loadDatabase throws and changes nothing if it does.
-  function applyDatabase(schema, data) {
+  // A schema that is already open or comes from a saved query was accepted before, so its names are not checked again.
+  function applyDatabase(schema, data, saved) {
     const db = RA.loadDatabase(schema, data, DOMParser);
+    if (!saved && schema !== sourceXml().schema) RA.checkNames(db);
     remember();
     state.custom = { schema, data, name: db.name };
     state.dbKey = 'custom';
@@ -5137,7 +5391,7 @@ table.attrs td.d {
     if (!file) return;
     try {
       const q = readQueryFile(await file.text());
-      if (q.schema) applyDatabase(q.schema, q.data);
+      if (q.schema) applyDatabase(q.schema, q.data, true);
       else if (Object.hasOwn(RA_DBS.list, q.sample) && q.sample !== state.dbKey) {
         state.dbKey = q.sample;
         openDb();
@@ -5206,7 +5460,7 @@ table.attrs td.d {
     {
       target: '#stage',
       title: 'Input and result',
-      text: 'The inputs are on the left and the result is on the right. Tuples the operation did not use are dimmed. Point at a tuple, or tap it, to highlight the tuples it came from or went into. The sentence above the tables gives the counts.',
+      text: 'The inputs come first and the result is after the arrow. Tuples the operation did not use are dimmed. Point at a tuple, or tap it, to highlight the tuples it came from or went into. The sentence above the tables gives the counts.',
     },
     {
       target: '.addbar',
@@ -5243,9 +5497,8 @@ table.attrs td.d {
     $('tour-back').disabled = tourAt === 0;
     $('tour-next').textContent = tourAt === TOUR.length - 1 ? 'Done' : 'Next';
     const vw = window.innerWidth,
-      vh = window.innerHeight,
-      narrow = vw <= 900;
-    if (el) el.scrollIntoView({ block: narrow ? 'start' : 'nearest' });
+      vh = window.innerHeight;
+    if (el) el.scrollIntoView({ block: narrow.matches ? 'start' : 'nearest' });
     const cw = card.offsetWidth,
       ch = card.offsetHeight;
     let L = vw / 2,
@@ -5257,7 +5510,7 @@ table.attrs td.d {
       L = Math.max(4, r.left - 6);
       T = Math.max(4, r.top - 6);
       R = Math.min(vw - 4, r.right + 6);
-      B = Math.min(narrow ? vh - ch - 28 : vh - 4, r.bottom + 6);
+      B = Math.min(narrow.matches ? vh - ch - 28 : vh - 4, r.bottom + 6);
     }
     hole.className = 'tour-hole' + (el ? '' : ' none');
     Object.assign(hole.style, {
@@ -5318,10 +5571,10 @@ table.attrs td.d {
     state.exercise = null;
     state.verdict = null;
     state.tab = 'tree';
+    tourAt = 0;
     recompute();
     render();
     $('tour').hidden = false;
-    tourAt = 0;
     tourPlace();
   }
   function tourGo(d) {
@@ -5338,11 +5591,6 @@ table.attrs td.d {
   function tourEnd() {
     $('tour').hidden = true;
     tourAt = -1;
-    try {
-      localStorage.setItem('ra-tour-seen', '1');
-    } catch (e) {
-      // storage may be blocked, and the page works without it
-    }
     if (tourKeep) {
       if (tourKeep.dbKey !== state.dbKey) {
         state.dbKey = tourKeep.dbKey;
@@ -5380,7 +5628,6 @@ table.attrs td.d {
     state.custom = null;
     openDb();
   }
-  computeExpected();
   if (!had) {
     state.steps = RA_CONTENT.materialise(RA_CONTENT.examples[3].steps, () => state.nextId++);
     state.sel = 'step:' + state.steps[1].id;
@@ -5389,17 +5636,14 @@ table.attrs td.d {
   applySizes();
   recompute();
   render();
+  if (!narrow.matches) {
+    showSelected();
+    document.fonts.ready.then(showSelected); // the page grows a little when its own fonts arrive
+  }
   if (FEEDBACK_URL) {
     $('lnk-feedback').href = FEEDBACK_URL;
     $('lnk-feedback').hidden = false;
   }
-  let seen = false;
-  try {
-    seen = localStorage.getItem('ra-tour-seen') === '1';
-  } catch (e) {
-    // storage may be blocked, and the page works without it
-  }
-  if (!seen) setTimeout(tourStart, 400);
   if (state.tab === 'sql') loadSqlite();
   else (window.requestIdleCallback || ((f) => setTimeout(f, 800)))(loadSqlite);
 })();
