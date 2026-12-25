@@ -1213,6 +1213,19 @@ table.attrs td.d {
     overflow: visible;
     border-bottom: 1px solid var(--ink);
   }
+  /* The question stays in sight while the answer is built under it. */
+  #exercise-bar.asks {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .exbar {
+    gap: 8px;
+    padding: 9px 14px;
+  }
+  .exbar .btn {
+    padding: 4px 7px;
+  }
   .stage {
     min-height: 0;
     overflow: visible;
