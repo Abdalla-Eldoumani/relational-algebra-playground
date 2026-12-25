@@ -27,7 +27,6 @@
   };
   let results = new Map();
   const cache = new Map();
-  let expected = {};
 
   // Saved in the browser so a reload brings the query back. The page works without it.
   function save() {
@@ -952,18 +951,10 @@
     { ArrowRight: 24, ArrowLeft: -24 },
   );
 
-  // Exercises. The expected results are computed from the stored solutions when the page starts.
-  function computeExpected() {
-    expected = {};
-    const d = RA_DBS.list.company,
-      db = RA.loadDatabase(d.schema, RA_DBS.dataXml(d), DOMParser);
-    for (const ex of RA_CONTENT.exercises) {
-      let k = 0;
-      const st = RA_CONTENT.materialise(ex.steps, () => ++k),
-        res = RA.evaluate(db, st);
-      expected[ex.id] = res.get(st[st.length - 1].id);
-    }
-  }
+  // Exercises. An answer is checked on COMPANY and on a second set of company data.
+  const companies = [RA_DBS.list.company, RA_DBS.companyTwo].map((d) =>
+    RA.loadDatabase(d.schema, RA_DBS.dataXml(d), DOMParser),
+  );
   const exById = (id) => RA_CONTENT.exercises.find((e) => e.id === id);
   function renderExbar() {
     const el = $('exercise-bar');
@@ -1008,7 +999,9 @@
       state.verdict = { same: false, text: step.name + ' has an error, so there is nothing to check yet.' };
       return renderExbar();
     }
-    const c = RA.compare(r, expected[ex.id]);
+    let k = 0;
+    const solution = RA_CONTENT.materialise(ex.steps, () => ++k);
+    const c = RA.checkAnswer(companies, state.steps, step.id, solution, ex.ordered);
     if (c.same) {
       state.done[ex.id] = true;
       state.verdict = {
@@ -1843,7 +1836,6 @@
     state.custom = null;
     openDb();
   }
-  computeExpected();
   if (!had) {
     state.steps = RA_CONTENT.materialise(RA_CONTENT.examples[3].steps, () => state.nextId++);
     state.sel = 'step:' + state.steps[1].id;
