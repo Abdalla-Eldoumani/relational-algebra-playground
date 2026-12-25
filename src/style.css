@@ -787,6 +787,9 @@ table.data tr.pin td {
   padding: 0 10px;
   border-bottom: 1px solid var(--rule);
 }
+.tabs [role='tablist'] {
+  display: contents;
+}
 .tab {
   padding: 8px 10px 6px;
   background: none;
