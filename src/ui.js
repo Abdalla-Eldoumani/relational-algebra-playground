@@ -162,8 +162,7 @@
     state.verdict = null;
     recompute();
     render();
-    const li = document.querySelector('.step.sel');
-    if (li) li.scrollIntoView({ block: 'nearest' });
+    showSelected();
     const f = document.querySelector(
       '.step.sel .editor select[data-in="1"], .step.sel .editor input[data-arg]',
     );
@@ -178,6 +177,7 @@
     state.verdict = null;
     recompute();
     render();
+    if (!narrow.matches) showSelected();
   }
 
   // Renderers return HTML strings. Anything that came from the user or from a file goes through h().
@@ -500,6 +500,19 @@
     renderLower();
     if (tourAt >= 0) tourPlace();
   });
+  // Scrolls to the open step, or to the relation that is picked when no step is open.
+  function showSelected() {
+    const li = document.querySelector('.step.sel, .rels .sel'),
+      bar = $('exercise-bar');
+    // The palette stays at the foot of the panel, and on a narrow screen the question stays at the
+    // top of the page. A step behind either of them would be out of sight.
+    document.querySelector('.side').style.scrollPaddingBottom =
+      document.querySelector('.addbar').offsetHeight + 'px';
+    document.documentElement.style.scrollPaddingTop =
+      getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight + 'px' : '';
+    // with its tables a step is taller than a narrow screen, so its top is what has to be in view
+    if (li) li.scrollIntoView({ block: narrow.matches && selStep() ? 'start' : 'nearest' });
+  }
   // While the user types, only the parts that show results are redrawn, so the field keeps its focus.
   function refreshQuery() {
     for (const step of state.steps) {
@@ -1067,6 +1080,7 @@
     state.sel = 'rel:' + state.db.order[0];
     recompute();
     render();
+    showSelected();
   }
 
   function renderTop() {
@@ -1141,8 +1155,7 @@
       state.verdict = null;
       save();
       render();
-      const li = document.querySelector('.step.sel');
-      if (li) li.scrollIntoView({ block: 'nearest' });
+      showSelected();
     } else if (d.clear !== undefined) {
       remember();
       state.steps = [];
@@ -1151,6 +1164,7 @@
       state.sel = 'rel:' + state.db.order[0];
       recompute();
       render();
+      showSelected();
       toast('Query cleared. Undo brings it back.', 2600);
     } else if (d.grow !== undefined) {
       const m = mainEl.getBoundingClientRect().height;
@@ -1883,6 +1897,10 @@
   applySizes();
   recompute();
   render();
+  if (!narrow.matches) {
+    showSelected();
+    document.fonts.ready.then(showSelected); // the page grows a little when its own fonts arrive
+  }
   if (FEEDBACK_URL) {
     $('lnk-feedback').href = FEEDBACK_URL;
     $('lnk-feedback').hidden = false;
