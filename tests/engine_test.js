@@ -177,60 +177,39 @@ function agree(s, steps, res, id) {
     one('agg', ['rel:EMPLOYEE'], { group: [], fns: [{ fn: 'SUM', attr: 'Lname' }] }),
   ];
   bad.forEach((r, i) => assert(!r.ok && r.errors[0].msg, 'bad ' + i));
-  // ---- random queries on random small databases, NULLs included ----
+  // Random queries on random small databases, NULLs included. A query is up to six steps, and the
+  // result of every step is compared.
   let seed = Number(process.argv[2] || 20261118);
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const val = (t) =>
     rnd() < 0.15 ? null : t === 'Number' ? pick([0, 1, 2, 3, 2.5]) : pick(['a', 'b', 'c', 'B']);
+  const ATTRS = {
+    R: [
+      ['a', 'Number'],
+      ['b', 'String'],
+      ['c', 'Number'],
+    ],
+    S: [
+      ['b', 'String'],
+      ['d', 'Number'],
+    ],
+    T: [
+      ['a', 'Number'],
+      ['b', 'String'],
+      ['c', 'Number'],
+    ],
+    U: [['c', 'Number']],
+    V: [
+      ['b', 'String'],
+      ['c', 'Number'],
+    ],
+  };
   function randomDb() {
-    const defs = {
-      R: [
-        ['a', 'Number'],
-        ['b', 'String'],
-        ['c', 'Number'],
-      ],
-      S: [
-        ['b', 'String'],
-        ['d', 'Number'],
-      ],
-      T: [
-        ['a', 'Number'],
-        ['b', 'String'],
-        ['c', 'Number'],
-      ],
-      U: [['c', 'Number']],
-      V: [
-        ['b', 'String'],
-        ['c', 'Number'],
-      ],
-    };
-    let schema = '<database name="rand">',
-      data = '<data>';
-    for (const [name, attrs] of Object.entries(defs)) {
-      schema +=
-        '<relation name="' +
-        name +
-        '">' +
-        attrs.map((a) => '<attribute name="' + a[0] + '" type="' + a[1] + '"/>').join('') +
-        '</relation>';
-      data += '<relation name="' + name + '">';
-      const rows = Math.floor(rnd() * 7);
-      for (let i = 0; i < rows; i++)
-        data +=
-          '<tuple>' +
-          attrs
-            .map((a) => {
-              const v = val(a[1]);
-              return v === null
-                ? '<value attribute="' + a[0] + '" null="true"/>'
-                : '<value attribute="' + a[0] + '">' + v + '</value>';
-            })
-            .join('') +
-          '</tuple>';
-      data += '</relation>';
-    }
-    return RA.loadDatabase(schema + '</database>', data + '</data>', DOMParser);
+    const rows = {};
+    for (const [name, attrs] of Object.entries(ATTRS))
+      rows[name] = Array.from({ length: Math.floor(rnd() * 7) }, () => attrs.map((a) => val(a[1])));
+    return makeDb(ATTRS, rows);
   }
   function randCond(cols, depth) {
     const lab = (i) => RA.shortLabel(cols, i);
@@ -252,20 +231,30 @@ function agree(s, steps, res, id) {
       (cols[i].type === 'Number' ? pick([0, 1, 2, 2.5, 3]) : "'" + pick(['a', 'b', 'c']) + "'")
     );
   }
-  let tried = 0,
-    valid = 0,
-    compared = 0,
-    rejected = {};
-  const validBy = {};
-  const ops = Object.keys(RA.OPS);
-  for (let round = 0; round < 1500; round++) {
+  // whether op takes a second relation like r, so that few steps are turned away by the type checker
+  function takes(op, l, r) {
+    if (['union', 'intersect', 'diff'].includes(op))
+      return l.length === r.length && l.every((c, i) => c.type === r[i].type);
+    if (op === 'division')
+      return (
+        r.length < l.length &&
+        r.every((d) => l.filter((c) => c.name === d.name).length === 1) &&
+        r.every((d) => l.some((c) => c.name === d.name && c.type === d.type))
+      );
+    return true;
+  }
+
+  const ops = Object.keys(RA.OPS),
+    QUERIES = 10000;
+  let compared = 0;
+  while (compared < QUERIES) {
     const db = randomDb(),
-      sdb = sqlite(SQL, db);
-    const steps = [];
+      sdb = sqlite(SQL, db),
+      steps = [];
     let id = 0,
       res = RA.evaluate(db, steps);
-    for (let k = 0; k < 6; k++) {
-      const okSteps = steps.filter((st) => res.get(st.id).ok && res.get(st.id).rows.length <= 400);
+    for (let k = 0; k < 6 && compared < QUERIES; k++) {
+      const okSteps = steps.filter((st) => res.get(st.id).rows.length <= 400);
       const refs = db.order
         .map((nm) => 'rel:' + nm)
         .concat(
@@ -276,10 +265,10 @@ function agree(s, steps, res, id) {
         ref.startsWith('rel:') ? db.rel[ref.slice(4).toLowerCase()].cols : res.get(Number(ref.slice(5))).cols;
       const op = pick(ops),
         A = pick(refs),
-        B = pick(refs),
         ca = colsOf(A),
-        cb = colsOf(B),
-        both = ca.concat(cb);
+        B = pick(refs.filter((ref) => takes(op, ca, colsOf(ref))));
+      if (!B) continue;
+      const both = ca.concat(colsOf(B));
       const some = (cols) =>
         cols
           .map((c, i) => i)
@@ -325,38 +314,20 @@ function agree(s, steps, res, id) {
         };
       const st = { id: ++id, name: 'N' + id, op, in: RA.OPS[op].arity === 2 ? [A, B] : [A], args };
       steps.push(st);
-      tried++;
       res = RA.evaluate(db, steps);
       const r = res.get(st.id);
       if (!r.ok) {
-        rejected[op] = (rejected[op] || 0) + 1;
         steps.pop();
         continue;
       }
-      valid++;
-      validBy[op] = (validBy[op] || 0) + 1;
       const c = agree(sdb, steps, res, st.id);
-      if (!c.ok) {
-        console.log(
-          'DISAGREE seed',
-          process.argv[2] || 20261118,
-          'round',
-          round,
-          '\n' + c.sql + '\nengine:',
-          c.a.join(' '),
-          '\nsqlite:',
-          c.b.join(' '),
-        );
-        console.log(RA.ddl(db));
-        process.exit(1);
-      }
+      const query = () => `seed ${process.argv[2] || 20261118}, query ${compared}\n${c.sql}\n${RA.ddl(db)}`;
+      assert(c.ok, `${query()}\nengine: ${c.a.join(' ')}\nsqlite: ${c.b.join(' ')}`);
       compared++;
     }
     sdb.close();
   }
-  console.log('random: tried', tried, 'valid', valid, 'compared with SQLite', compared, 'all agree');
-  console.log('rejected by the type checker, by op:', JSON.stringify(rejected));
-  console.log('VALIDBY ' + JSON.stringify(validBy));
+  console.log(`${compared.toLocaleString('en')} generated queries return what SQLite returns`);
 })().catch((e) => {
   console.error(e);
   process.exit(1);
