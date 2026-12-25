@@ -381,9 +381,11 @@
 
   const RESERVED = new Set(
     (
-      'add all alter and as asc between by case check column constraint create cross default delete desc distinct drop else end except exists ' +
-      'from full group having in index inner insert intersect into is join key left like limit natural not null on or order outer primary references right select set ' +
-      'table then to union unique update using values when where with'
+      'add all alter and as asc autoincrement between by case cast check collate column commit constraint create cross current_date ' +
+      'current_time current_timestamp default deferrable delete desc distinct drop else end escape except exists foreign from full ' +
+      'group having if in index inner insert intersect into is isnull join key left like limit natural not nothing notnull null on or ' +
+      'order outer primary raise recursive references returning right select set table then to transaction union unique update using ' +
+      'values when where with'
     ).split(' '),
   );
   function qid(n) {
