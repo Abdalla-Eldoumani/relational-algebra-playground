@@ -115,6 +115,8 @@
     save();
   }
   const stepOf = (id) => state.steps.find((s) => s.id === id);
+  // One column that scrolls as a whole. The stylesheet has the same number.
+  const narrow = window.matchMedia('(max-width: 900px)');
   const selStep = () =>
     state.sel && state.sel.startsWith('step:') ? stepOf(Number(state.sel.slice(5))) : null;
   function freshName() {
@@ -474,7 +476,26 @@
         <div class="palette">${palette.join('')}</div>
       </div>`;
     if (cur) $('msg-' + cur.id).innerHTML = msgHtml(cur);
+    arrange();
   }
+  // On a narrow screen the question comes first, and the tables go into the open step or right under
+  // the relations. They are moved in the page itself, so the Tab key and a screen reader find them there too.
+  function arrange() {
+    const bar = $('exercise-bar'),
+      li = document.querySelector('.step.sel');
+    if (!narrow.matches) {
+      if (stageEl.parentNode !== mainEl) mainEl.prepend(bar, stageEl);
+      return;
+    }
+    if (bar.parentNode === mainEl) appEl.prepend(bar);
+    if (li) li.append(stageEl);
+    else $('relations').after(stageEl);
+  }
+  narrow.addEventListener('change', () => {
+    arrange();
+    renderLower();
+    if (tourAt >= 0) tourPlace();
+  });
   // While the user types, only the parts that show results are redrawn, so the field keeps its focus.
   function refreshQuery() {
     for (const step of state.steps) {
@@ -582,7 +603,7 @@
       el.innerHTML = `
         <div class="stage-h">
           <div class="expr"><span class="nm">${h(r.name)}</span></div>
-          <div class="say">A relation of the database. Underlined attributes form the primary key and dotted ones are foreign keys. Choose an operation on the left to apply to it.</div>
+          <div class="say">A relation of the database. Underlined attributes form the primary key and dotted ones are foreign keys. Choose an operation to apply to it.</div>
         </div>
         <div class="split solo"><div class="col">${tableHtml({ id: 'base', title: r.name, cols: r.cols, rows: r.rows, attrs: r.attrs })}</div></div>`;
       return;
@@ -878,6 +899,7 @@
 
   // Resizable panels
   const mainEl = $('main'),
+    stageEl = $('stage'),
     appEl = document.querySelector('.app');
   function tall() {
     const hgt = $('lower').getBoundingClientRect().height,
@@ -959,6 +981,7 @@
   function renderExbar() {
     const el = $('exercise-bar');
     const ex = state.exercise && exById(state.exercise);
+    el.className = ex ? 'asks' : '';
     const eg = !ex && state.example && RA_CONTENT.examples.find((e) => e.id === state.example);
     $('ex-count').textContent = Object.keys(state.done).length + '/' + RA_CONTENT.exercises.length;
     if (eg) {
@@ -1676,7 +1699,7 @@
     {
       target: '#stage',
       title: 'Input and result',
-      text: 'The inputs are on the left and the result is on the right. Tuples the operation did not use are dimmed. Point at a tuple, or tap it, to highlight the tuples it came from or went into. The sentence above the tables gives the counts.',
+      text: 'The inputs come first and the result is after the arrow. Tuples the operation did not use are dimmed. Point at a tuple, or tap it, to highlight the tuples it came from or went into. The sentence above the tables gives the counts.',
     },
     {
       target: '.addbar',
@@ -1713,9 +1736,8 @@
     $('tour-back').disabled = tourAt === 0;
     $('tour-next').textContent = tourAt === TOUR.length - 1 ? 'Done' : 'Next';
     const vw = window.innerWidth,
-      vh = window.innerHeight,
-      narrow = vw <= 900;
-    if (el) el.scrollIntoView({ block: narrow ? 'start' : 'nearest' });
+      vh = window.innerHeight;
+    if (el) el.scrollIntoView({ block: narrow.matches ? 'start' : 'nearest' });
     const cw = card.offsetWidth,
       ch = card.offsetHeight;
     let L = vw / 2,
@@ -1727,7 +1749,7 @@
       L = Math.max(4, r.left - 6);
       T = Math.max(4, r.top - 6);
       R = Math.min(vw - 4, r.right + 6);
-      B = Math.min(narrow ? vh - ch - 28 : vh - 4, r.bottom + 6);
+      B = Math.min(narrow.matches ? vh - ch - 28 : vh - 4, r.bottom + 6);
     }
     hole.className = 'tour-hole' + (el ? '' : ' none');
     Object.assign(hole.style, {
