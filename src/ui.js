@@ -1808,11 +1808,6 @@
   function tourEnd() {
     $('tour').hidden = true;
     tourAt = -1;
-    try {
-      localStorage.setItem('ra-tour-seen', '1');
-    } catch (e) {
-      // storage may be blocked, and the page works without it
-    }
     if (tourKeep) {
       if (tourKeep.dbKey !== state.dbKey) {
         state.dbKey = tourKeep.dbKey;
@@ -1862,13 +1857,6 @@
     $('lnk-feedback').href = FEEDBACK_URL;
     $('lnk-feedback').hidden = false;
   }
-  let seen = false;
-  try {
-    seen = localStorage.getItem('ra-tour-seen') === '1';
-  } catch (e) {
-    // storage may be blocked, and the page works without it
-  }
-  if (!seen) setTimeout(tourStart, 400);
   if (state.tab === 'sql') loadSqlite();
   else (window.requestIdleCallback || ((f) => setTimeout(f, 800)))(loadSqlite);
 })();
