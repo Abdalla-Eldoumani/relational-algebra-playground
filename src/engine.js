@@ -1232,13 +1232,21 @@
     return typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v;
   }
   function rowKeys(rows, order) {
-    return rows.map((r) => key((order || r.map((_, i) => i)).map((i) => norm(r[i]))));
+    return new Set(rows.map((r) => key(order.map((i) => norm(r[i])))));
+  }
+  // every order that n columns can come in
+  function orders(n) {
+    if (n === 0) return [[]];
+    return orders(n - 1).flatMap((o) =>
+      Array.from({ length: n }, (_, i) => [...o.slice(0, i), n - 1, ...o.slice(i)]),
+    );
   }
 
-  // got and want are {cols: [{name}], rows}. Columns are matched by name when both sides use the
-  // same names, and by position otherwise.
-  function compare(got, want) {
-    if (got.cols.length !== want.cols.length)
+  // got and want are {cols: [{name}], rows}. The attributes can come in any order, and where both
+  // sides use the same names those say which is which. With ordered they have to come in want's order.
+  function compare(got, want, ordered) {
+    const n = want.cols.length;
+    if (got.cols.length !== n)
       return {
         same: false,
         why: 'degree',
@@ -1248,27 +1256,38 @@
           ' attribute' +
           (got.cols.length === 1 ? '' : 's') +
           ' and the expected result has ' +
-          want.cols.length +
+          n +
           ' (' +
           want.cols.map((c) => c.name).join(', ') +
           ').',
       };
-    let order = null;
-    const gn = got.cols.map((c) => lc(c.name)),
-      wn = want.cols.map((c) => lc(c.name));
-    if (new Set(gn).size === gn.length && wn.every((n) => gn.includes(n)))
-      order = wn.map((n) => gn.indexOf(n));
-    const g = new Set(rowKeys(got.rows, order)),
-      w = new Set(rowKeys(want.rows));
-    let extra = 0,
-      missing = 0;
-    g.forEach((k) => {
-      if (!w.has(k)) extra++;
-    });
-    w.forEach((k) => {
-      if (!g.has(k)) missing++;
-    });
-    if (!extra && !missing && g.size === got.rows.length) return { same: true };
+    const position = want.cols.map((_, i) => i),
+      byName = want.cols.map((c) => got.cols.findIndex((d) => same(c.name, d.name)));
+    // two attributes with one name would both be found in the same column
+    const named = !byName.includes(-1) && new Set(byName).size === n;
+    const w = rowKeys(want.rows, position);
+    const gap = (order) => {
+      const g = rowKeys(got.rows, order);
+      return {
+        extra: [...g].filter((k) => !w.has(k)).length,
+        missing: [...w].filter((k) => !g.has(k)).length,
+      };
+    };
+    const { extra, missing } = gap(named && !ordered ? byName : position);
+    if (!extra && !missing) return { same: true };
+    const fits = (order) => {
+      const d = gap(order);
+      return !d.extra && !d.missing;
+    };
+    // shortcut: other orders are tried up to 4 attributes; match columns by value if a question has more
+    if (n <= 4 && got.rows.length === want.rows.length && orders(n).some(fits)) {
+      if (!ordered) return { same: true };
+      return {
+        same: false,
+        why: 'order',
+        msg: 'These are the right tuples, but the question asks for the attributes in another order.',
+      };
+    }
     const bits = [];
     if (missing) bits.push(missing + ' expected tuple' + (missing === 1 ? ' is' : 's are') + ' missing');
     if (extra) bits.push(extra + ' tuple' + (extra === 1 ? '' : 's') + ' should not be there');
