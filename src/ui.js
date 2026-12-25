@@ -1208,11 +1208,23 @@
         })(),
       );
       if (next) {
+        const before = results.get(step.id),
+          after = RA.evaluate(state.db, next).get(step.id);
+        if (!after.ok) {
+          const e = after.errors[0];
+          toast('Not rewritten. ' + e.msg + ' ' + e.hint, 7000);
+          return;
+        }
         remember();
         state.steps = next;
         recompute();
         render();
-        toast('The same result, written with basic operators.');
+        if (RA.compare(after, before, true).same) toast('The same result, written with basic operators.');
+        else
+          toast(
+            'Not the same result this time, because there is a NULL in the data. Division never matches a NULL, and difference treats two NULLs as equal.',
+            9000,
+          );
       }
     } else if (d.tab) {
       state.tab = d.tab;
