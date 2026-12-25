@@ -241,8 +241,12 @@
         </button>
       </li>`;
     });
+    // On a narrow screen the list folds away while a step is open, so the step and its tables come first.
+    const folded = !!selStep() && tourAt < 0;
+    $('relations').classList.toggle('folded', folded);
     $('relations').innerHTML = `
-      <h2 class="sec-h">${h(state.db.name)} <span class="n">${plural(state.db.order.length, 'relation')}</span></h2>
+      <h2 class="sec-h">${h(state.db.name)} <span class="n">${plural(state.db.order.length, 'relation')}
+        <button class="textbtn fold" data-fold aria-expanded="${!folded}">${folded ? 'Show' : 'Hide'}</button></span></h2>
       <ul class="rels">${items.join('')}</ul>`;
   }
 
@@ -1122,7 +1126,7 @@
   // Events. One click handler reads the data- attribute of whatever was clicked.
   document.addEventListener('click', (e) => {
     const t = e.target.closest(
-      '[data-rel],[data-pick],[data-add],[data-ins],[data-proj],[data-group],[data-fnadd],[data-fndel],[data-del],[data-expand],[data-tab],[data-copy],[data-ex],[data-start],[data-close],[data-clear],[data-grow],[data-dtab],[data-openq],[data-saveq]',
+      '[data-rel],[data-pick],[data-add],[data-ins],[data-proj],[data-group],[data-fnadd],[data-fndel],[data-del],[data-expand],[data-tab],[data-copy],[data-ex],[data-start],[data-close],[data-clear],[data-grow],[data-dtab],[data-openq],[data-saveq],[data-fold]',
     );
     if (!t) return;
     const d = t.dataset,
@@ -1153,6 +1157,10 @@
       setLower(tall() ? null : m * 0.72);
       save();
       renderLower();
+    } else if (d.fold !== undefined) {
+      const folded = $('relations').classList.toggle('folded');
+      t.setAttribute('aria-expanded', !folded);
+      t.textContent = folded ? 'Show' : 'Hide';
     } else if (d.openq !== undefined) $('file-query').click();
     else if (d.saveq !== undefined) saveQuery();
     else if (d.dtab) showDtab(d.dtab);
@@ -1810,10 +1818,10 @@
     state.exercise = null;
     state.verdict = null;
     state.tab = 'tree';
+    tourAt = 0;
     recompute();
     render();
     $('tour').hidden = false;
-    tourAt = 0;
     tourPlace();
   }
   function tourGo(d) {
