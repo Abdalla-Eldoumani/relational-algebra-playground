@@ -437,10 +437,10 @@
   }
 
   const PALETTE = [
-    ['select', 'project', 'rename'],
-    ['union', 'intersect', 'diff', 'product'],
-    ['join', 'natjoin', 'division'],
-    ['ljoin', 'rjoin', 'fjoin', 'agg'],
+    ['select', 'project', 'rename', 'agg'],
+    ['union', 'intersect', 'diff'],
+    ['product', 'join', 'natjoin', 'division'],
+    ['ljoin', 'rjoin', 'fjoin'],
   ];
   const shortOpLabel = (o) =>
     o.label.replace('Cartesian product', 'Product').replace(' outer join', ' outer');
