@@ -934,6 +934,12 @@ svg.tree .snm {
   fill: var(--muted);
   font-size: 11.5px;
 }
+/* The line from the parent ends under the name, so the name is drawn on a patch of background. */
+svg.tree .snm {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 6px;
+}
 
 /* Dialogs */
 dialog {
