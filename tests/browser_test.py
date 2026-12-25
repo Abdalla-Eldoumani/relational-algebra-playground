@@ -30,6 +30,9 @@ with sync_playwright() as p:
     n_hl = page.locator('tr.hl').count(); print('hover highlights', n_hl)
     assert n_hl == 3, 'a tuple of a join lights up with the two it came from'
     page.screenshot(path=str(shots / '02-hover.png'))
+    page.mouse.move(2, 2); assert page.locator('tr.hl').count() == 0
+    page.focus('table[data-t="out"] tbody tr'); page.keyboard.press('ArrowDown')
+    print('the second tuple, with the arrow key:', page.locator('tr.hl').count()); assert page.locator('tr.hl').count() == 3 and page.locator('table[data-t="out"] tr.hl').get_attribute('data-i') == '1'
     # SQL tab and SQLite verdict
     page.click('[data-tab="sql"]'); page.wait_for_timeout(2500)
     print('badge:', page.locator('.status').inner_text())
@@ -218,6 +221,62 @@ with sync_playwright() as p:
     for i in range(count('.step')): pg.click('.step:nth-child(%d) .step-head' % (i + 1))
     pg.reload(); pg.wait_for_selector('.rels button'); print('  after reload: steps', count('.step'))
     print('feedback link:', pg.locator('#lnk-feedback').is_visible(), pg.locator('#lnk-feedback').get_attribute('href'))
+    assert pg.locator('#lnk-feedback').is_visible() and pg.get_by_text('Made by Abdalla Eldoumani').is_visible()
+    c.close()
+    # exercises, relations with awkward names, and NULLs, built the way a student would build them
+    c = b.new_context(viewport={'width': 1440, 'height': 900}); pg = c.new_page(); pg.route('**/*', route)
+    pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+    pg.goto(url); pg.wait_for_selector('.step.sel')
+    def start(ex): pg.click('#btn-exercises'); pg.click('[data-start="%s"]' % ex)
+    def add(op, rel=None, left=None, right=None, cond=None, keep=(), names={}):
+        if rel: pg.click('[data-rel="%s"]' % rel)
+        pg.click('[data-add="%s"]' % op)
+        if left: pg.select_option('.step.sel select[data-in="0"]', label=left)
+        if right: pg.select_option('.step.sel select[data-in="1"]', label=right)
+        if cond: pg.fill('.step.sel input[data-arg="cond"]', cond)
+        for a in keep: pg.click('[data-proj="%s"]' % a)
+        for a in names: pg.fill('.step.sel [data-ren="%s"]' % a, names[a])
+    def verdict(): pg.click('[data-ex="check"]'); return pg.locator('.verdict').inner_text()
+    start('x6')
+    add('project', 'EMPLOYEE', keep=['Ssn']); add('project', 'DEPARTMENT', keep=['Mgr_ssn']); add('rename', names={'Mgr_ssn': 'Ssn'})
+    add('diff', left='A', right='C'); add('natjoin', right='EMPLOYEE'); add('project', keep=['Lname'])
+    v = verdict(); print('managers for supervisors:', v); assert v.startswith('Not yet. You get the right tuples here'), v
+    pg.screenshot(path=str(shots / '27-lucky.png'))
+    start('x7')
+    add('rename', 'EMPLOYEE', names={'Ssn': 'Sssn', 'Lname': 'Sname'}); pg.fill('.step.sel input[data-arg="rel"]', 'S'); add('join', 'EMPLOYEE', right='A', cond='EMPLOYEE.Super_ssn = Sssn')
+    add('project', keep=['Lname', 'Sname']); v = verdict(); print('supervisor under another name:', v); assert v.startswith('Correct'), v
+    pg.click('[data-proj="Lname"]'); pg.click('[data-proj="Lname"]'); v = verdict(); print('supervisor first:', v); assert 'another order' in v, v
+    (fix / 'bank.xml').write_text('<database name="BANK"><relation name="ACCOUNT"><attribute name="Acct_no" type="Number"/><attribute name="Owner" type="String"/><tuple><value attribute="Acct_no">1</value><value attribute="Owner">Ana</value></tuple></relation><relation name="TRANSACTION"><attribute name="Tid" type="Number"/></relation></database>')
+    pg.set_input_files('#file-db', str(fix / 'bank.xml')); pg.wait_for_timeout(300)
+    add('project', 'ACCOUNT', keep=['Owner']); pg.click('[data-tab="sql"]'); pg.wait_for_selector('.status.ok, .status.bad')
+    print('a relation called TRANSACTION:', pg.locator('.status').inner_text()); assert 'returned the same 1 tuple' in pg.locator('.status').inner_text()
+    null = '<value attribute="Topping" null="true"/>'; ham = '<value attribute="Topping">ham</value>'; ana = '<tuple><value attribute="Person">Ana</value>'
+    (fix / 'pizza.xml').write_text('<database name="PIZZAS"><relation name="LIKES"><attribute name="Person" type="String"/><attribute name="Topping" type="String"/>' + ana + ham + '</tuple>' + ana + null + '</tuple></relation><relation name="PIZZA"><attribute name="Topping" type="String"/><tuple>' + ham + '</tuple><tuple>' + null + '</tuple></relation></database>')
+    pg.set_input_files('#file-db', str(fix / 'pizza.xml')); pg.wait_for_timeout(300)
+    add('division', 'LIKES', right='PIZZA'); pg.click('[data-expand]'); print('division by a NULL, rewritten:', pg.locator('#toast').inner_text())
+    assert pg.locator('#toast').inner_text().startswith('Not the same result this time')
+    odd = '<database name="SHOP"><relation name="CUSTOMER"><attribute name="First name" type="String"/><attribute name="City" type="String"/></relation></database>'
+    (fix / 'odd.xml').write_text(odd); pg.set_input_files('#file-db', str(fix / 'odd.xml')); pg.wait_for_timeout(300)
+    print('an attribute with a space:', pg.locator('#xml-msg').inner_text()); assert pg.locator('#xml-msg').inner_text().startswith('Not loaded. CUSTOMER has an attribute called "First name".')
+    pg.click('#dlg-data [data-close]')
+    # work that an earlier version of the page left in the browser is still there, that schema included
+    old = {'dbKey': 'custom', 'custom': {'schema': odd, 'data': '', 'name': 'SHOP'}, 'steps': [{'id': 4, 'name': 'CITIES', 'op': 'project', 'in': ['rel:CUSTOMER'], 'args': {'attrs': ['City']}}], 'nextId': 5, 'sel': 'step:4', 'tab': 'expr', 'natSym': '⋈', 'exercise': None, 'example': None, 'done': {'x1': True, 'x6': True}, 'sideW': 400, 'lowerH': None}
+    pg.evaluate("s => localStorage.setItem('ra-playground-v1', s)", json.dumps(old)); pg.reload(); pg.wait_for_selector('.step.sel')
+    kept = [pg.locator('#db-select option:checked').inner_text(), pg.locator('.step-head .nm').all_inner_texts(), count('.step.err'), pg.locator('#ex-count').inner_text(), pg.locator('.tab.on').first.inner_text()]
+    print('saved by an earlier version:', kept); assert kept == ['SHOP (loaded)', ['CITIES'], 0, '2/10', 'Expression'], kept
+    c.close()
+    # a phone: the question is on screen from the start and stays there, and the tables are inside the open step
+    c = b.new_context(viewport={'width': 390, 'height': 844}); pg = c.new_page(); pg.route('**/*', route)
+    pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+    pg.goto(url); pg.wait_for_selector('.step.sel'); start('x4')
+    top = lambda sel: pg.locator(sel).bounding_box()['y']
+    assert top('.exbar') < 300, top('.exbar')
+    add('select', 'PROJECT', cond="Plocation = 'Houston'"); add('project', keep=['Pname']); pg.click('.step:first-child .step-head')
+    tops = pg.evaluate("['#relations', '.step.sel .editor', '.step.sel #stage', '.step:last-child', '.addbar', '#lower'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().top))")
+    print('phone, from the relations down to the tree:', tops); assert tops == sorted(tops)
+    pg.evaluate('scrollTo(0, 500)'); pg.wait_for_timeout(100); assert top('.exbar') == 0, 'the question scrolled away'
+    pg.screenshot(path=str(shots / '28-phone-exercise.png'))
+    pg.set_viewport_size({'width': 1000, 'height': 700}); assert count('#main > #exercise-bar + #stage') == 1, 'the wide layout did not come back'
     c.close()
     # narrow screens with the new controls
     for name, kw in [('24-phone-editor', dict(viewport={'width': 390, 'height': 844})), ('25-tablet-editor', dict(viewport={'width': 820, 'height': 1100})), ('26-dark-editor', dict(viewport={'width': 1440, 'height': 900}, color_scheme='dark'))]:
