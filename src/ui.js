@@ -1434,8 +1434,10 @@
       r.readAsText(f);
     });
   // Makes the given XML the current database. Throws what RA.loadDatabase throws and changes nothing if it does.
-  function applyDatabase(schema, data) {
+  // A schema that is already open or comes from a saved query was accepted before, so its names are not checked again.
+  function applyDatabase(schema, data, saved) {
     const db = RA.loadDatabase(schema, data, DOMParser);
+    if (!saved && schema !== sourceXml().schema) RA.checkNames(db);
     remember();
     state.custom = { schema, data, name: db.name };
     state.dbKey = 'custom';
@@ -1593,7 +1595,7 @@
     if (!file) return;
     try {
       const q = readQueryFile(await file.text());
-      if (q.schema) applyDatabase(q.schema, q.data);
+      if (q.schema) applyDatabase(q.schema, q.data, true);
       else if (Object.hasOwn(RA_DBS.list, q.sample) && q.sample !== state.dbKey) {
         state.dbKey = q.sample;
         openDb();
