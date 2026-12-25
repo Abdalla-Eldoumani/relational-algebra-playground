@@ -1193,6 +1193,7 @@ table.attrs td.d {
   }
   body,
   .app,
+  .side,
   .main,
   .stage,
   .col,
@@ -1201,7 +1202,8 @@ table.attrs td.d {
     display: block;
   }
   .vsplit,
-  .hsplit {
+  .hsplit,
+  .tabs [data-grow] {
     display: none;
   }
   .addbar {
@@ -1225,6 +1227,9 @@ table.attrs td.d {
   }
   .tbl .scroll {
     max-height: 320px;
+  }
+  .solo .scroll {
+    max-height: 200px;
   }
   .lower {
     border-top: 1px solid var(--ink);
