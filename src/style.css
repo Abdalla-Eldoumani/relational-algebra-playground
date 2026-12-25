@@ -166,6 +166,10 @@ select:hover {
   display: flex;
   gap: 12px;
 }
+.fold {
+  display: none;
+  margin-left: 12px;
+}
 a.btn {
   display: inline-flex;
   align-items: center;
@@ -1225,6 +1229,12 @@ table.attrs td.d {
   }
   .exbar .btn {
     padding: 4px 7px;
+  }
+  .fold {
+    display: inline;
+  }
+  .folded .rels {
+    display: none;
   }
   .stage {
     min-height: 0;
