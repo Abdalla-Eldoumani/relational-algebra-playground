@@ -244,9 +244,31 @@ function agree(s, steps, res, id) {
     return true;
   }
 
+  // The tuples a result tuple came from, which the page lights up, have to be enough to make it again,
+  // and without them it has to be gone. An aggregate with no grouping returns a tuple even for none.
+  const noGroups = (st) => st.op === 'agg' && !st.args.group.length;
+  const has = (rows, row) => rows.some((r) => JSON.stringify(r) === JSON.stringify(row));
+  function sourcesHold(st, r, i) {
+    const [L, R] = r.ins,
+      [li, ri] = r.lin[i];
+    const again = (left, right) => {
+      const rel = { left: { name: 'left', cols: L.cols, rows: left } };
+      if (R) rel.right = { name: 'right', cols: R.cols, rows: right };
+      const one = { id: 1, name: 'X', op: st.op, in: ['rel:left', 'rel:right'], args: st.args };
+      return RA.evaluate({ rel }, [one]).get(1).rows;
+    };
+    const only = (x, at) => x && x.rows.filter((_, k) => at.includes(k)),
+      without = (x, at) => x && x.rows.filter((_, k) => !at.includes(k));
+    // a difference is about the whole right side, and a division by fewer tuples keeps more
+    const enough = has(again(only(L, li), st.op === 'diff' ? R.rows : only(R, ri)), r.rows[i]);
+    const rest = again(without(L, li), st.op === 'division' ? R.rows : without(R, ri));
+    return enough && (noGroups(st) || !has(rest, r.rows[i]));
+  }
+
   const ops = Object.keys(RA.OPS),
     QUERIES = 10000;
-  let compared = 0;
+  let compared = 0,
+    traced = 0;
   while (compared < QUERIES) {
     const db = randomDb(),
       sdb = sqlite(SQL, db),
@@ -324,10 +346,22 @@ function agree(s, steps, res, id) {
       const query = () => `seed ${process.argv[2] || 20261118}, query ${compared}\n${c.sql}\n${RA.ddl(db)}`;
       assert(c.ok, `${query()}\nengine: ${c.a.join(' ')}\nsqlite: ${c.b.join(' ')}`);
       compared++;
+      for (let t = 0; t < 3 && r.rows.length; t++) {
+        const i = Math.floor(rnd() * r.rows.length);
+        assert(
+          sourcesHold(st, r, i),
+          `${query()}\n${JSON.stringify(r.rows[i])} is said to come from ${JSON.stringify(r.lin[i])}`,
+        );
+        if (!noGroups(st)) traced++;
+      }
     }
     sdb.close();
   }
-  console.log(`${compared.toLocaleString('en')} generated queries return what SQLite returns`);
+  const say = (x) => x.toLocaleString('en');
+  console.log(`${say(compared)} generated queries return what SQLite returns`);
+  console.log(
+    `${say(traced)} of their result tuples can be made from the tuples they came from, and not without them`,
+  );
 })().catch((e) => {
   console.error(e);
   process.exit(1);
