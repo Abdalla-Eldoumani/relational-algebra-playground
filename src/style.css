@@ -731,6 +731,9 @@ table.data th.colon {
 table.data tbody tr:hover td {
   background: var(--fill);
 }
+table.data tbody tr:focus-visible {
+  outline-offset: -2px;
+}
 table.data tr.hl td,
 table.data tr.hl:hover td,
 table.data tr.pin td {
