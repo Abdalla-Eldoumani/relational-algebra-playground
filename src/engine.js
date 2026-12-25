@@ -25,7 +25,8 @@
   };
   const FNS = { COUNT: 'COUNT', SUM: 'SUM', AVG: 'AVERAGE', MIN: 'MIN', MAX: 'MAX' };
   const MAX_ROWS = 200000;
-  const ID_RE = /^[A-Za-z_][A-Za-z0-9_#$]*$/;
+  const ID_RE = /^[\p{L}_][\p{L}\p{M}\p{N}_#$]*$/u;
+  const ID_RULE = 'Use letters, digits and underscores, starting with a letter.';
 
   const lc = (s) => String(s).toLowerCase();
   const same = (a, b) => lc(a) === lc(b);
@@ -113,7 +114,7 @@
         i++;
         continue;
       }
-      const w = /^[A-Za-z_][A-Za-z0-9_#$]*(\.[A-Za-z_][A-Za-z0-9_#$]*)?/.exec(s.slice(i));
+      const w = /^[\p{L}_][\p{L}\p{M}\p{N}_#$]*(\.[\p{L}_][\p{L}\p{M}\p{N}_#$]*)?/u.exec(s.slice(i));
       if (w) {
         const up = w[0].toUpperCase();
         if (['AND', 'OR', 'NOT', 'IS', 'NULL'].includes(up)) out.push({ k: up, pos: i });
@@ -440,21 +441,13 @@
       }
       case 'rename': {
         const rel = (a.rel || '').trim();
-        if (rel && !ID_RE.test(rel))
-          throw fail(
-            '"' + rel + '" cannot be used as a relation name.',
-            'Use letters, digits and underscores, starting with a letter.',
-          );
+        if (rel && !ID_RE.test(rel)) throw fail('"' + rel + '" cannot be used as a relation name.', ID_RULE);
         const cols = L.cols.map((c) => ({ name: c.name, q: rel || c.q, type: c.type }));
         const changed = [];
         for (const m of a.attrs || []) {
           const to = (m.to || '').trim();
           if (!m.from || !to) continue;
-          if (!ID_RE.test(to))
-            throw fail(
-              '"' + to + '" cannot be used as an attribute name.',
-              'Use letters, digits and underscores, starting with a letter.',
-            );
+          if (!ID_RE.test(to)) throw fail('"' + to + '" cannot be used as an attribute name.', ID_RULE);
           const i = resolve(L.cols, m.from, sides1);
           cols[i].name = to;
           changed.push(i);
