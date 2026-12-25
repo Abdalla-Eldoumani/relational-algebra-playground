@@ -963,7 +963,7 @@
     $('ex-count').textContent = Object.keys(state.done).length + '/' + RA_CONTENT.exercises.length;
     if (eg) {
       el.innerHTML = `<div class="exbar">
-        <div class="q"><b>Example.</b> ${h(eg.about)} Select each step in turn to follow it.</div>
+        <div class="q"><b>Example.</b> ${h(eg.about)} ${h(eg.tryThis || 'Select each step in turn to follow it.')}</div>
         <button class="btn quiet" data-ex="close">Close</button>
       </div>`;
       return;
