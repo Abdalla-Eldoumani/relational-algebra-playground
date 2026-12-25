@@ -1307,6 +1307,25 @@
     };
   }
 
+  // An answer has to return what the stored solution returns on every database in dbs. One is not
+  // enough: in COMPANY the managers and the supervisors are the same three people, so a query about
+  // the wrong ones still gives the right names.
+  function checkAnswer(dbs, steps, id, solution, ordered) {
+    const last = solution[solution.length - 1].id;
+    for (const db of dbs) {
+      const got = evaluate(db, steps).get(id);
+      const c = got.ok ? compare(got, evaluate(db, solution).get(last), ordered) : { same: false };
+      if (c.same) continue;
+      if (db === dbs[0]) return c;
+      return {
+        same: false,
+        why: 'lucky',
+        msg: 'You get the right tuples here, but the same query goes wrong on another set of company data. Check what each step really asks for.',
+      };
+    }
+    return { same: true };
+  }
+
   // Database: BRACE schema XML plus a data file
 
   function kids(node, tag) {
@@ -1567,6 +1586,7 @@
     treeOf,
     expand,
     compare,
+    checkAnswer,
     loadDatabase,
     ddl,
     dataXml,
