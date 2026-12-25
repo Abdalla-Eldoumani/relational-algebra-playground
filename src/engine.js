@@ -1507,6 +1507,16 @@
     return db;
   }
 
+  // Refuses names that no condition could be written with.
+  function checkNames(db) {
+    for (const name of db.order) {
+      if (!ID_RE.test(name)) throw fail('The schema has a relation called "' + name + '".', ID_RULE);
+      for (const a of db.rel[lc(name)].attrs)
+        if (!ID_RE.test(a.name || ''))
+          throw fail(name + ' has an attribute called "' + a.name + '".', ID_RULE);
+    }
+  }
+
   function sqlLit(v) {
     return v === null
       ? 'NULL'
@@ -1583,6 +1593,7 @@
     compare,
     checkAnswer,
     loadDatabase,
+    checkNames,
     ddl,
     dataXml,
     shortLabel,
