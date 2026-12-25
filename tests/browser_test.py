@@ -1,4 +1,4 @@
-"""Drives index.html in Chrome with the network blocked and prints what it sees.
+"""Drives index.html in Chrome with the network blocked, checks what it sees and prints it.
 
     pip install playwright
     python tests/browser_test.py
@@ -28,12 +28,14 @@ with sync_playwright() as p:
     # lineage hover
     page.hover('table[data-t="out"] tbody tr:nth-child(2)')
     n_hl = page.locator('tr.hl').count(); print('hover highlights', n_hl)
+    assert n_hl == 3, 'a tuple of a join lights up with the two it came from'
     page.screenshot(path=str(shots / '02-hover.png'))
     # SQL tab and SQLite verdict
     page.click('[data-tab="sql"]'); page.wait_for_timeout(2500)
     print('badge:', page.locator('.status').inner_text())
     page.click('.step:last-child .step-head'); page.wait_for_timeout(300)
     print('badge last:', page.locator('.status').inner_text())
+    assert 'returned the same 4 tuples' in page.locator('.status').inner_text()
     page.screenshot(path=str(shots / '03-sql.png'))
     # every worked example: all steps valid and SQLite agrees on the last one
     ids = page.eval_on_selector_all('#ex-select option', 'els => els.map(e => e.value).filter(Boolean)')
@@ -41,11 +43,13 @@ with sync_playwright() as p:
         page.select_option('#ex-select', i); page.wait_for_timeout(250)
         bad = page.locator('.step.err').count(); badge = page.locator('.status').inner_text()
         print(' example', i, 'steps', page.locator('.step').count(), 'errors', bad, '|', badge[:60])
+        assert bad == 0 and 'returned the same' in badge, (i, badge)
     # tree and expression for the division example, then rewrite
     page.select_option('#ex-select', 'division'); page.click('[data-tab="tree"]'); page.wait_for_timeout(200)
     page.screenshot(path=str(shots / '04-division-tree.png'))
     before = page.locator('table[data-t="out"] tbody tr').count()
     page.click('[data-expand]'); page.wait_for_timeout(300)
+    assert page.locator('#toast').inner_text() == 'The same result, written with basic operators.'
     print('expand: steps', page.locator('.step').count(), 'errors', page.locator('.step.err').count(), 'rows', before, '->', page.locator('table[data-t="out"] tbody tr').count())
     page.click('[data-tab="expr"]'); page.wait_for_timeout(200)
     page.screenshot(path=str(shots / '05-expanded-expr.png'))
@@ -134,6 +138,7 @@ with sync_playwright() as p:
         pg.goto(url); pg.wait_for_selector('.step.sel'); pg.wait_for_timeout(200)
         pg.screenshot(path=str(shots / (name + '.png')), full_page=name != '10-dark')
         print(name, 'scrollWidth', pg.evaluate('document.documentElement.scrollWidth'), 'innerWidth', pg.evaluate('innerWidth'))
+        assert pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), name + ' scrolls sideways'
         c.close()
     # Loading a database, saving and opening a query, grouped attributes and held errors.
     # The good files are in examples/. The bad ones are written to a temporary folder.
@@ -225,3 +230,4 @@ with sync_playwright() as p:
     b.close()
 print('console errors:', errors)
 print('network requests refused:', net)
+assert errors == [] and net == []
