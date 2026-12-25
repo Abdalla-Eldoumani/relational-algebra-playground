@@ -45,6 +45,7 @@
       id: 'join',
       title: 'Join',
       about: 'Name and address of everyone who works for the Research department.',
+      tryThis: 'Open the first step, change Research to Administration and watch the tables change.',
       steps: [
         s('RESEARCH_DEPT', 'select', ['DEPARTMENT'], { cond: "Dname = 'Research'" }),
         s('RESEARCH_EMPS', 'join', ['RESEARCH_DEPT', 'EMPLOYEE'], { cond: 'Dnumber = Dno' }),
