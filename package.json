@@ -3,7 +3,7 @@
   "private": true,
   "description": "Build relational algebra queries one step at a time and see what each step does to the data.",
   "scripts": {
-    "test": "node tests/engine_test.js"
+    "test": "node tests/engine_test.js && node tests/exercises_test.js"
   },
   "devDependencies": {
     "@xmldom/xmldom": "0.9.12",
