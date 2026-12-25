@@ -781,7 +781,7 @@
 
     const width = root.span + 40;
     const height = 56 + depth * ROW;
-    return `<svg class="tree" width="${width}" height="${height}" viewBox="-20 0 ${width} ${height}" role="img" aria-label="Query tree">${out.join('')}</svg>`;
+    return `<svg class="tree" width="${width}" height="${height}" viewBox="-20 0 ${width} ${height}" role="group" aria-label="Query tree">${out.join('')}</svg>`;
   }
 
   // SQLite is the last script in the page, so it may not have run yet the first time this is called.
@@ -858,7 +858,7 @@
       ? paneHtml(step, { natSym: state.natSym })
       : '<p>Add a step to see its query tree, its expression and the SQL that returns the same result.</p>';
     $('lower').innerHTML = `
-      <div class="tabs" role="tablist">${tabs.join('')}
+      <div class="tabs"><div role="tablist">${tabs.join('')}</div>
         <span class="right">
           <button class="btn quiet" data-grow title="Make this panel taller, or put it back">${tall() ? 'Smaller' : 'Taller'}</button>
           <label for="nat-sym">Natural join written as</label>
@@ -928,6 +928,9 @@
     else appEl.style.removeProperty('--side-w');
     if (state.lowerH) mainEl.style.setProperty('--lower-h', state.lowerH + 'px');
     else mainEl.style.removeProperty('--lower-h');
+    const px = (el, side) => Math.round(el.getBoundingClientRect()[side]);
+    $('vsplit').setAttribute('aria-valuenow', px(document.querySelector('.side'), 'width'));
+    $('hsplit').setAttribute('aria-valuenow', px($('lower'), 'height'));
   }
   function setLower(px) {
     const m = mainEl.getBoundingClientRect().height;
