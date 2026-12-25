@@ -218,7 +218,7 @@
       const cells = rows[i].map(
         (v, j) => `<td class="${typeof v === 'number' ? 'num ' : ''}${colClass(j)}">${fmt(v)}</td>`,
       );
-      body += `<tr data-i="${i}" class="${o.rowClass ? o.rowClass(i) : ''}">${cells.join('')}<td class="fill"></td></tr>`;
+      body += `<tr data-i="${i}" tabindex="${i ? -1 : 0}" class="${o.rowClass ? o.rowClass(i) : ''}">${cells.join('')}<td class="fill"></td></tr>`;
     }
     let more = '';
     if (!rows.length) more = '<div class="more">No tuples.</div>';
@@ -1362,9 +1362,29 @@
     recompute();
     render();
   });
-  $('stage').addEventListener('mouseover', (e) => {
+  // Pointing at a tuple lights it up, and so does moving to it with the keyboard. Tab enters a table,
+  // the arrows move along its tuples and Enter keeps one lit.
+  for (const [type, on] of [
+    ['mouseover', true],
+    ['focusin', true],
+    ['mouseout', false],
+    ['focusout', false],
+  ])
+    $('stage').addEventListener(type, (e) => {
+      const tr = e.target.closest('tbody tr');
+      if (tr) paint(tr.closest('table').dataset.t, Number(tr.dataset.i), on);
+    });
+  $('stage').addEventListener('keydown', (e) => {
     const tr = e.target.closest('tbody tr');
-    if (tr) paint(tr.closest('table').dataset.t, Number(tr.dataset.i), true);
+    if (!tr) return;
+    const to = { ArrowDown: tr.nextElementSibling, ArrowUp: tr.previousElementSibling }[e.key];
+    if (to) {
+      tr.tabIndex = -1;
+      to.tabIndex = 0;
+      to.focus();
+    } else if (e.key === 'Enter' || e.key === ' ') tr.click();
+    else return;
+    e.preventDefault();
   });
   $('stage').addEventListener('click', (e) => {
     const tr = e.target.closest('tbody tr');
@@ -1375,10 +1395,6 @@
     if (pinned) paint(pinned.t, pinned.i, false, 'pin');
     pinned = same ? null : { t, i };
     if (pinned) paint(t, i, true, 'pin');
-  });
-  $('stage').addEventListener('mouseout', (e) => {
-    const tr = e.target.closest('tbody tr');
-    if (tr) paint(tr.closest('table').dataset.t, Number(tr.dataset.i), false);
   });
   $('lower').addEventListener('change', (e) => {
     if (e.target.id === 'nat-sym') {
