@@ -20,7 +20,6 @@ def route(r):
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome')
     ctx = b.new_context(viewport={'width': 1440, 'height': 900}, color_scheme='light')
-    ctx.add_init_script("try { if (!sessionStorage.getItem('t')) { localStorage.setItem('ra-tour-seen', '1'); sessionStorage.setItem('t', '1'); } } catch (e) {}")
     page = ctx.new_page(); page.route('**/*', route)
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'ERR_FAILED' not in m.text else None)
     page.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
@@ -103,35 +102,36 @@ with sync_playwright() as p:
     # undo keeps working
     page.click('#btn-undo'); page.wait_for_timeout(100)
     # reload restores
-    page.reload(); page.wait_for_selector('#relations button'); print('after reload steps:', page.locator('.step').count(), 'db:', page.input_value('#db-select'))
+    page.reload(); page.wait_for_selector('.rels button'); print('after reload steps:', page.locator('.step').count(), 'db:', page.input_value('#db-select'))
     ctx.close()
     # dark theme, and phone width, fresh storage
-    # walkthrough: appears on a first visit, every step has a target on screen, restores the page at the end
-    c = b.new_context(viewport={'width': 1440, 'height': 900}); pg = c.new_page(); pg.route('**/*', route)
-    pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
-    pg.goto(url); pg.wait_for_selector('#tour:not([hidden])', timeout=5000)
-    n = pg.evaluate("document.getElementById('tour-n').textContent"); print('tour opens on first visit:', n)
-    for i in range(9):
-        pg.wait_for_timeout(260)
-        box = pg.locator('#tour-card').bounding_box(); hole = pg.locator('#tour-hole').bounding_box()
-        inside = box['x'] >= 0 and box['y'] >= 0 and box['x'] + box['width'] <= 1440 and box['y'] + box['height'] <= 900
-        overlap = not (box['x'] >= hole['x'] + hole['width'] or box['x'] + box['width'] <= hole['x'] or box['y'] >= hole['y'] + hole['height'] or box['y'] + box['height'] <= hole['y']) if hole['width'] > 1 else False
-        print('  ', pg.locator('#tour-n').inner_text(), '|', pg.locator('#tour-title').inner_text(), '| card on screen', inside, '| covers target', overlap)
-        if i in (0, 3, 4, 6): pg.screenshot(path=str(shots / ('tour-%d.png' % i)))
-        pg.click('#tour-next')
-    print('tour closed:', pg.locator('#tour').is_hidden(), 'seen flag:', pg.evaluate("localStorage.getItem('ra-tour-seen')"))
+    # walkthrough: opens only when asked, every step has a target on screen, restores the page at the end
+    for vp in [{'width': 390, 'height': 844}, {'width': 1440, 'height': 900}]:
+        c = b.new_context(viewport=vp); pg = c.new_page(); pg.route('**/*', route)
+        pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        pg.goto(url); pg.wait_for_selector('.step.sel'); pg.wait_for_timeout(800)
+        assert pg.locator('#tour').is_hidden(), 'the walkthrough opened by itself'
+        pg.click('#btn-tour')
+        for i in range(9):
+            pg.wait_for_timeout(260)
+            box = pg.locator('#tour-card').bounding_box(); hole = pg.locator('#tour-hole').bounding_box()
+            inside = box['x'] >= 0 and box['y'] >= 0 and box['x'] + box['width'] <= vp['width'] and box['y'] + box['height'] <= vp['height']
+            overlap = not (box['x'] >= hole['x'] + hole['width'] or box['x'] + box['width'] <= hole['x'] or box['y'] >= hole['y'] + hole['height'] or box['y'] + box['height'] <= hole['y']) if hole['width'] > 1 else False
+            print('  ', pg.locator('#tour-n').inner_text(), '|', pg.locator('#tour-title').inner_text(), '| card on screen', inside, '| covers target', overlap)
+            assert inside and not overlap and (i == 0 or hole['width'] > 100)
+            if i in (0, 3, 4, 6): pg.screenshot(path=str(shots / ('tour-%d-%d.png' % (vp['width'], i))))
+            pg.click('#tour-next')
+        assert pg.locator('#tour').is_hidden()
+        if vp['width'] < 900: c.close()
     pg.select_option('#db-select', 'forestry'); pg.click('[data-rel="Tree"]'); pg.click('[data-add="select"]'); pg.fill('.step.sel input[data-arg="cond"]', 'treeNum > 5')
     pg.click('#btn-tour'); pg.wait_for_timeout(200); pg.keyboard.press('ArrowRight'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     print('replay then Escape restores:', pg.input_value('#db-select'), pg.locator('.step').count(), 'step,', pg.input_value('.step.sel input[data-arg="cond"]'))
-    pg.reload(); pg.wait_for_selector('.step'); pg.wait_for_timeout(700); print('tour stays closed after reload:', pg.locator('#tour').is_hidden())
+    assert pg.input_value('.step.sel input[data-arg="cond"]') == 'treeNum > 5'
     c.close()
     for name, kw in [('10-dark', dict(viewport={'width': 1440, 'height': 900}, color_scheme='dark')), ('11-phone', dict(viewport={'width': 390, 'height': 844}, color_scheme='light')), ('12-tablet', dict(viewport={'width': 820, 'height': 1100}, color_scheme='light'))]:
         c = b.new_context(**kw); pg = c.new_page(); pg.route('**/*', route)
         pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
-        pg.goto(url); pg.wait_for_selector('#tour:not([hidden])'); pg.wait_for_timeout(300)
-        if name == '11-phone':
-            pg.click('#tour-next'); pg.click('#tour-next'); pg.wait_for_timeout(300); pg.screenshot(path=str(shots / 'tour-phone.png'))
-        pg.click('#tour-skip'); pg.wait_for_timeout(200)
+        pg.goto(url); pg.wait_for_selector('.step.sel'); pg.wait_for_timeout(200)
         pg.screenshot(path=str(shots / (name + '.png')), full_page=name != '10-dark')
         print(name, 'scrollWidth', pg.evaluate('document.documentElement.scrollWidth'), 'innerWidth', pg.evaluate('innerWidth'))
         c.close()
@@ -146,7 +146,6 @@ with sync_playwright() as p:
     (fix / 'badop.json').write_text(head + '[{"name":"A","op":"constructor","in":["EMPLOYEE"],"args":{}}]}')
     (fix / 'garbage.json').write_text(head + '[{"name":"A","op":"project","in":"EMPLOYEE","args":{"attrs":"Fname"}},{"name":"B","op":"agg","in":["EMPLOYEE"],"args":{"group":7,"fns":[{"fn":"__proto__"},null]}},{"name":"C","op":"rename","in":[null],"args":{"attrs":[1,{"from":"x"}]}},{"op":"join","args":null}]}')
     c = b.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True); pg = c.new_page(); pg.route('**/*', route)
-    pg.add_init_script("try { localStorage.setItem('ra-tour-seen', '1') } catch (e) {}")
     pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
     pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'ERR_FAILED' not in m.text else None)
     pg.goto(url); pg.wait_for_selector('.step.sel')
@@ -212,13 +211,12 @@ with sync_playwright() as p:
     pg.set_input_files('#file-query', str(fix / 'garbage.json')); pg.wait_for_timeout(300)
     print('  garbage.json ->', pg.locator('#toast').inner_text()[:60], '| steps', count('.step'), '| page still works:', count('.step.sel .editor'))
     for i in range(count('.step')): pg.click('.step:nth-child(%d) .step-head' % (i + 1))
-    pg.reload(); pg.wait_for_selector('#relations button'); print('  after reload: steps', count('.step'))
+    pg.reload(); pg.wait_for_selector('.rels button'); print('  after reload: steps', count('.step'))
     print('feedback link:', pg.locator('#lnk-feedback').is_visible(), pg.locator('#lnk-feedback').get_attribute('href'))
     c.close()
     # narrow screens with the new controls
     for name, kw in [('24-phone-editor', dict(viewport={'width': 390, 'height': 844})), ('25-tablet-editor', dict(viewport={'width': 820, 'height': 1100})), ('26-dark-editor', dict(viewport={'width': 1440, 'height': 900}, color_scheme='dark'))]:
         c = b.new_context(**kw); pg = c.new_page(); pg.route('**/*', route)
-        pg.add_init_script("try { localStorage.setItem('ra-tour-seen', '1') } catch (e) {}")
         pg.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
         pg.goto(url); pg.wait_for_selector('.step.sel'); pg.wait_for_timeout(200)
         pg.screenshot(path=str(shots / (name + '.png')), full_page=name != '26-dark-editor')
