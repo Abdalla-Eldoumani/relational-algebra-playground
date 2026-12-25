@@ -772,10 +772,10 @@
       }
       const sub = n.sub.length > 30 ? n.sub.slice(0, 29) + '…' : n.sub;
       const flags = (n.id === curId ? ' cur' : '') + (n.ok ? '' : ' broken');
-      out.push(`<g class="node${flags}" data-pick="${n.id}" tabindex="0" role="button" aria-label="Show step ${h(n.name)}">
+      out.push(`<g class="node${flags}" data-pick="${n.id}" tabindex="0" role="button">
+        <text class="snm" x="${n.x}" y="${n.y - 21}" text-anchor="middle">${h(n.name)}</text>
         <rect class="box" x="${left}" y="${n.y - 16}" width="${n.w}" height="32" rx="2"/>
-        <text x="${left + 12}" y="${n.y + 6}"><tspan class="sym">${h(n.sym)}</tspan><tspan class="sub" dx="5" dy="2">${h(sub)}</tspan></text>
-        <text class="snm" x="${n.x}" y="${n.y - 21}" text-anchor="middle">${h(n.name)}</text>${count}
+        <text x="${left + 12}" y="${n.y + 6}"><tspan class="sym">${h(n.sym)}</tspan><tspan class="sub" dx="5" dy="2">${h(sub)}</tspan></text>${count}
       </g>`);
     })(root);
 
