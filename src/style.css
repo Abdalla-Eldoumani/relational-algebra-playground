@@ -360,6 +360,7 @@ body.dragging {
   border: 1px solid transparent;
   border-bottom-color: var(--faint);
   border-radius: 3px;
+  scroll-margin-top: 62px; /* leaves the step before it in sight */
 }
 .step.sel {
   border-color: var(--ink);
