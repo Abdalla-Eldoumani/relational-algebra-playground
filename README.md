@@ -64,6 +64,10 @@ pip install playwright
 python tests/browser_test.py
 ```
 
+## Two more course tools
+
+The [AArch64 Playground](https://aarch64-playground.com) runs ARM assembly in the browser and shows which line broke, for CPSC 355. [Regex FSM](https://regex-fsm.vercel.app) turns a regular expression into a state machine, for CPSC 351.
+
 ## Credits
 
 COMPANY is the sample database from Elmasri and Navathe, *Fundamentals of Database Systems*. Forestry is BRACE's default schema with tuples written for this page. The fonts are Atkinson Hyperlegible Next and STIX Two, both under the SIL Open Font License. SQLite runs in the page through sql.js 1.15.2. Their licence files are in `src/fonts/` and `src/vendor/`.
