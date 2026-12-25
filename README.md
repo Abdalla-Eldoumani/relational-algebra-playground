@@ -10,7 +10,7 @@ It runs in your browser and sends nothing anywhere. `index.html` is the whole to
 
 ## Checked against SQLite
 
-`npm test` runs queries in this engine and in SQLite, which I didn't write, and compares the tuples. It needs Node and takes less than a minute.
+`npm test` runs queries in this engine and in SQLite, which I didn't write, and compares the tuples. It needs Node.
 
 ```
 npm install
