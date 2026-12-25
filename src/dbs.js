@@ -189,6 +189,73 @@
     },
   };
 
+  // A second set of tuples for the COMPANY schema, only for checking exercises. The names and numbers
+  // are COMPANY's with the facts moved around, so a query that was right there by luck is wrong here.
+  // No manager supervises anyone, two employees differ only in their Ssn, department 4 has no location
+  // and controls three projects, and nobody works on ProductY.
+  const smith = (ssn) => ['John', 'B', 'Smith', ssn, '1965-01-09', 'Houston, TX', 'M', 28000, '666884444', 5];
+  const companyTwo = {
+    ...company,
+    rows: {
+      EMPLOYEE: [
+        ['Jennifer', 'S', 'Wallace', '987654321', '1961-06-20', 'Bellaire, TX', 'F', 48000, N, 1],
+        ['Franklin', 'T', 'Wong', '333445555', '1955-12-08', 'Houston, TX', 'M', 55000, '987654321', 4],
+        ['Joyce', 'A', 'English', '666884444', '1972-07-31', 'Houston, TX', 'F', 30001, '333445555', 5],
+        smith('123456789'),
+        smith('453453453'),
+        ['John', 'B', 'Smith', '888665555', '1937-11-10', 'Houston, TX', 'M', 52000, '123456789', 1],
+        ['Alicia', 'J', 'Zelaya', '999887777', '1968-01-19', 'Spring, TX', 'F', 30000, '888665555', 5],
+        ['Alicia', 'A', 'Jabbar', '987987987', '1969-03-29', 'Houston, TX', 'F', 18000, N, 6],
+      ],
+      DEPARTMENT: [
+        ['Administration', 5, '999887777', '1981-06-19'],
+        ['Headquarters', 4, '453453453', '1988-05-22'],
+        ['Research', 1, '987987987', '1995-01-01'],
+        ['Marketing', 6, '987987987', '1999-03-01'],
+      ],
+      DEPT_LOCATIONS: [
+        [1, 'Stafford'],
+        [5, 'Bellaire'],
+        [5, 'Houston'],
+        [6, 'Houston'],
+      ],
+      PROJECT: [
+        ['ProductX', 30, 'Houston', 4],
+        ['ProductY', 3, 'Houston', 5],
+        ['ProductZ', 2, 'Stafford', 4],
+        ['Computerization', 1, 'Houston', 1],
+        ['Reorganization', 10, 'Bellaire', 5],
+        ['Newbenefits', 20, 'Bellaire', 4],
+      ],
+      WORKS_ON: [
+        ['333445555', 30, 10],
+        ['333445555', 2, 10],
+        ['333445555', 20, 20],
+        ['666884444', 30, N],
+        ['666884444', 2, 7.5],
+        ['666884444', 20, 5],
+        ['666884444', 10, 20],
+        ['987654321', 30, 25],
+        ['987654321', 2, 10],
+        ['987654321', 1, 5],
+        ['123456789', 1, 40],
+        ['453453453', 10, 40],
+        ['999887777', 10, 30],
+        ['999887777', 1, 10],
+        ['987987987', 20, 35],
+        ['987987987', 10, 5],
+      ],
+      DEPENDENT: [
+        ['987654321', 'Abner', 'M', '1942-02-28', 'Spouse'],
+        ['333445555', 'Elizabeth', 'F', '1967-05-05', 'Spouse'],
+        ['666884444', 'Alice', 'F', '1996-04-05', 'Daughter'],
+        ['666884444', 'Theodore', 'M', '1993-10-25', 'Son'],
+        ['123456789', 'John', 'M', '1988-01-04', 'Son'],
+        ['888665555', 'Joy', 'F', '1965-05-03', 'Daughter'],
+      ],
+    },
+  };
+
   // Schema copied from BRACE's default file, unchanged. The tuples are sample data written for this prototype.
   const forestry = {
     label: 'Forestry',
@@ -301,5 +368,5 @@
     out.push('</data>');
     return out.join('\n');
   }
-  return { list: { company, forestry }, dataXml };
+  return { list: { company, forestry }, companyTwo, dataXml };
 });
