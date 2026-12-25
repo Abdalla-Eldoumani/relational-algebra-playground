@@ -1199,7 +1199,9 @@
     if (step.op === 'join') {
       const x = mk('product', [A, B]);
       add = [x];
-      last = { op: 'select', in: ['step:' + x.id], args: { cond: step.args.cond } };
+      // a condition can name the two operands, which the product no longer has
+      const cond = condSql(r.plan.cond, (i) => shortLabel(r.cols, i), true);
+      last = { op: 'select', in: ['step:' + x.id], args: { cond } };
     } else if (step.op === 'intersect') {
       const x = mk('diff', [A, B]);
       add = [x];
